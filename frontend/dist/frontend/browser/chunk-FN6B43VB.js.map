@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "sources": [
+    "src/app/core/services/notification.service.ts"
+  ],
+  "sourcesContent": [
+    "import { Injectable, signal } from '@angular/core';\n\nexport interface Toast {\n  id: number;\n  tipo: 'exito' | 'error' | 'info';\n  mensaje: string;\n}\n\n/** Notificaciones flotantes. */\n@Injectable({ providedIn: 'root' })\nexport class NotificationService {\n  private contador = 0;\n  readonly toasts = signal<Toast[]>([]);\n\n  exito(mensaje: string): void {\n    this.agregar('exito', mensaje);\n  }\n\n  error(mensaje: string): void {\n    this.agregar('error', mensaje);\n  }\n\n  info(mensaje: string): void {\n    this.agregar('info', mensaje);\n  }\n\n  cerrar(id: number): void {\n    this.toasts.update((lista) => lista.filter((t) => t.id !== id));\n  }\n\n  private agregar(tipo: Toast['tipo'], mensaje: string): void {\n    const id = ++this.contador;\n    this.toasts.update((lista) => [...lista, { id, tipo, mensaje }]);\n    setTimeout(() => this.cerrar(id), 4500);\n  }\n}\n"
+  ],
+  "mappings": ";;;;;;;;AAUM,IAAO,sBAAP,MAAO,qBAAmB;EACtB,WAAW;EACV,SAAS;IAAgB,CAAA;;;;;;EAElC,MAAM,SAAsB;AAC1B,SAAK,QAAQ,SAAS,OAAO;EAC/B;EAEA,MAAM,SAAsB;AAC1B,SAAK,QAAQ,SAAS,OAAO;EAC/B;EAEA,KAAK,SAAsB;AACzB,SAAK,QAAQ,QAAQ,OAAO;EAC9B;EAEA,OAAO,IAAiB;AACtB,SAAK,OAAO,OAAO,CAAC,UAAU,MAAM,OAAO,CAAC,MAAM,EAAE,OAAO,EAAE,CAAC;EAChE;EAEQ,QAAQ,MAAqB,SAAsB;AACzD,UAAM,KAAK,EAAE,KAAK;AAClB,SAAK,OAAO,OAAO,CAAC,UAAU,CAAC,GAAG,OAAO,EAAE,IAAI,MAAM,QAAO,CAAE,CAAC;AAC/D,eAAW,MAAM,KAAK,OAAO,EAAE,GAAG,IAAI;EACxC;;qCAxBW,sBAAmB;EAAA;4EAAnB,sBAAmB,SAAnB,qBAAmB,WAAA,YADN,OAAM,CAAA;;;sEACnB,qBAAmB,CAAA;UAD/B;WAAW,EAAE,YAAY,OAAM,CAAE;;;",
+  "names": [],
+  "debugId": "950c269a-943c-56a2-81cf-9f56a55597a5"
+}

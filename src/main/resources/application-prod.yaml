@@ -1,0 +1,24 @@
+# Perfil de produccion. JWT_SECRET es obligatorio sin valor por defecto.
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    clean-disabled: true
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+logging:
+  level:
+    root: WARN
+    pe.agrocorp.hotel: INFO
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}

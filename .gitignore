@@ -1,0 +1,14 @@
+cat > .gitignore << 'EOF'
+target/
+node_modules/
+.idea/
+*.iml
+.mvn/wrapper/maven-wrapper.jar
+*.log
+.DS_Store
+xcuserdata/
+*.xcodeproj
+DerivedData/
+build/
+.env
+EOF

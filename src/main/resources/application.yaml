@@ -1,0 +1,63 @@
+app:
+  jwt:
+    secret: ${JWT_SECRET:clave-de-desarrollo-para-hotel-agrocorp-2026-32chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  auth:
+    max-intentos: ${AUTH_MAX_INTENTOS:5}
+    bloqueo-nivel1-segundos: ${AUTH_BLOQUEO_NIVEL1_SEGUNDOS:60}
+    bloqueo-nivel2-segundos: ${AUTH_BLOQUEO_NIVEL2_SEGUNDOS:600}
+    max-nivel: 2
+  seed:
+    enabled: ${APP_SEED_ENABLED:true}
+  negocio:
+    deposito-porcentaje: ${HOTEL_DEPOSITO_PORCENTAJE:50}
+    reserva-expiracion-minutos: ${HOTEL_RESERVA_EXPIRACION_MINUTOS:30}
+
+server:
+  port: ${SERVER_PORT:8082}
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: hotel
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hotelmg?sslmode=disable}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:p12345}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: America/Lima
+        default_batch_fetch_size: 30
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    pe.agrocorp.hotel: INFO
+    org.springframework.security: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
