@@ -104,25 +104,28 @@ Escáner de QR con **AVFoundation** en la app iOS (leer el QR de pago y el de
 check-in). Es el tema de cámara nativa del curso y lo que falta para cerrar
 la demo en el iPhone.
 
-### Despliegue en Render (estado 2026-11-11)
+### Despliegue en Render (verificado 2026-11-11)
 
-Commit `a94aeb1` desplegado y verificado en producción:
+Commits `a94aeb1` y `e0276e4` en `main`, desplegados y **probados en
+producción** contra `https://hotel-pms-api-1som.onrender.com`:
 
-- `depositoPagado` / `pagoEnRevision` ya llegan en `/api/reservas/mias`.
-- La regla del depósito exacto está activa: pagar S/ 1 devuelve
-  `400 DEPOSITO_MONTO_INCORRECTO` con el monto exigido en el mensaje.
-
-**Pendiente:** el QR devuelve `501 PAGO_QR_DESHABILITADO` porque Render **no
-aplica cambios de `envVars` del `render.yaml` con un simple push**. Hay que
-entrar al dashboard y hacer **Blueprint Sync** (o crear las variables a mano):
-
-| Variable | Valor |
+| Comprobación | Resultado |
 |---|---|
-| `PAGO_QR_HABILITADO` | `true` |
-| `PAGO_QR_SECRETO` | generar uno (32+ chars, solo en el panel) |
+| `depositoPagado` / `pagoEnRevision` en `/reservas/mias` | ✅ llegan |
+| Pagar S/ 1 como depósito | `400 DEPOSITO_MONTO_INCORRECTO` |
+| Generar QR | `200`, monto 224.00 |
+| Página del QR sin sesión | `200` |
+| Confirmar desde la página | `200`, reserva `CONFIRMADA` |
+| `expiraEn` tras pagar | `null` |
+| Folio: 448.00 − 224.00 | `saldo 224.00` |
+| `codigoOperacion` | `QR-4` |
 
-Sin esas dos variables el sistema queda en el default seguro (QR apagado),
-que es justo lo que se quiere fuera de la demo.
+`PAGO_QR_HABILITADO` y `PAGO_QR_SECRETO` ya están configuradas en el panel de
+Render. Ojo: las envVars del `render.yaml` **no** se aplican con un simple
+push; hacen falta Blueprint Sync o crearlas a mano.
+
+> El plan free duerme el servicio: la primera petición tras inactividad puede
+> tardar ~100 s. No es un fallo.
 
 ### Entorno macOS (en pausa)
 
