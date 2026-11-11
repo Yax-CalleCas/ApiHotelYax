@@ -1,11 +1,37 @@
 # Hotel PMS — Backend Spring Boot
 
 Sistema de administración hotelera multi-sede con reservas, check-in/out,
-folio, pagos y reportes. Backend que consume la app iOS y preparado para un
-frontend Angular.
+folio, pagos, servicio a la habitación y reportes. Backend que consume la app
+iOS (SwiftUI) y un frontend Angular.
 
 **Stack:** Java 25 · Spring Boot 4.1.2 · PostgreSQL 18 · Flyway · JWT ·
-Testcontainers
+Firebase Auth · Testcontainers · Docker
+
+```
+Backend Spring Boot  ←→  PostgreSQL 18
+        ↕
+   App iOS (SwiftUI)
+```
+
+---
+
+## Contenido
+
+1. [Arranque](#1-arranque)
+2. [Usuarios demo](#2-usuarios-demo)
+3. [Roles y permisos](#3-roles-y-permisos-rbac)
+4. [Modelo de datos](#4-modelo-de-datos-30-tablas)
+5. [Reglas de negocio en PostgreSQL](#5-reglas-de-negocio-blindadas-en-postgresql)
+6. [Flujo de reserva](#6-flujo-de-reserva)
+7. [API](#7-api)
+8. [App iOS](#8-cómo-consumir-desde-la-app-ios)
+9. [Pruebas](#9-pruebas)
+10. [Fotos del catálogo](#10-fotos-del-catálogo)
+11. [Estructura](#11-estructura)
+12. [Servicio a la habitación](#12-servicio-a-la-habitación)
+13. [Registro walk-in](#13-registro-walk-in)
+14. [Login social](#14-login-social)
+15. [Pendiente](#15-pendiente--siguiente-fase)
 
 ---
 
@@ -308,6 +334,7 @@ reservas antiguas.
 |---|---|---|
 | POST | `/api/auth/login` | Login con bloqueo progresivo |
 | POST | `/api/auth/register` | Registro de cliente |
+| POST | `/api/auth/social` | Login social (ID Token de Firebase) |
 | GET | `/api/sedes` | Sedes activas con foto |
 | GET | `/api/categorias?sedeId=` | Categorías con precio base y foto |
 | GET | `/api/disponibilidad?sedeId=&checkIn=&checkOut=` | Oferta por fechas (incluye foto y descripción) |
@@ -327,10 +354,23 @@ reservas antiguas.
 | GET | `/api/notificaciones` |
 | POST | `/api/notificaciones/{id}/leer` |
 
+### Servicio a la habitación (cliente)
+
+| Método | Ruta |
+|---|---|
+| GET | `/api/productos?categoria=` |
+| POST | `/api/servicio-habitacion` |
+| GET | `/api/servicio-habitacion/mias` |
+| POST | `/api/servicio-habitacion/{id}/cancelar` |
+
 ### Recepción
 
 | Método | Ruta |
 |---|---|
+| GET | `/api/rooms?sedeId=&categoriaId=` |
+| POST | `/api/reception/check-out/{reservationId}` |
+| POST | `/api/reception/walk-in` |
+| GET | `/api/reception/walk-in/buscar` |
 | GET | `/api/habitaciones?sedeId=&estado=` |
 | GET | `/api/habitaciones/{id}` |
 | PATCH | `/api/habitaciones/{id}/estado` |
@@ -343,6 +383,11 @@ reservas antiguas.
 | POST | `/api/pagos/{id}/aprobar` |
 | POST | `/api/pagos/{id}/rechazar` |
 | GET | `/api/pagos/pendientes` |
+| GET | `/api/servicio-habitacion/pendientes` |
+| GET | `/api/servicio-habitacion/estado/{estado}` |
+| POST | `/api/servicio-habitacion/{id}/aprobar` |
+| POST | `/api/servicio-habitacion/{id}/rechazar` |
+| POST | `/api/servicio-habitacion/{id}/entregar` |
 | GET | `/api/housekeeping/tareas` |
 | PATCH | `/api/housekeeping/tareas/{id}` |
 | GET | `/api/reportes/dashboard?sedeId=` |
@@ -359,6 +404,7 @@ reservas antiguas.
 | PUT/DELETE | `/api/admin/roles/{id}` |
 | GET | `/api/admin/permisos` |
 | GET/POST/PUT/DELETE | `/api/admin/sedes` |
+| GET/POST/PUT | `/api/admin/productos` |
 | GET | `/api/admin/usuarios/{id}/bloqueo` |
 | POST | `/api/admin/usuarios/{id}/desbloquear` |
 | GET | `/api/reportes/kpis` |
@@ -501,31 +547,116 @@ o cambiar la ruta desde el panel de administración.
 ```
 src/main/java/pe/agrocorp/hotel/
 ├─ config/       SecurityConfig, DataSeeder, CatalogoSedesSeeder,
-│                properties, filtros
-├─ controller/   Auth, Admin, Inventario, Reserva, Operaciones, Reporte
-├─ dto/          AuthDtos, InventarioDtos, ReservaDtos, ReporteDtos
+│                AuthProperties, FirebaseProperties, NegocioProperties
+├─ controller/   Auth, Admin, Inventario, Reserva, Operaciones, Reporte,
+│                WalkIn, ServicioHabitacion, Rooms
+├─ dto/          AuthDtos, InventarioDtos, ReservaDtos, ReporteDtos,
+│                WalkInDtos, ServicioHabitacionDtos, RoomsDtos
 ├─ exception/    BusinessException + GlobalExceptionHandler
 ├─ job/          ReservaExpiracionJob
 ├─ mapper/       DtoMapper
-├─ model/        20 entidades
-├─ repository/   18 repositorios
+├─ model/        25 entidades (incluye Producto, SolicitudConsumo)
+├─ repository/   23 repositorios
 ├─ security/     JWT, UsuarioPrincipal, SecurityUtils
 └─ service/      Auth, UsuarioAdmin, Inventario, Reserva, Folio,
-                 Estadia, Housekeeping, Notificacion, Reporte
+                 Estadia, Housekeeping, Notificacion, Reporte,
+                 WalkIn, ServicioHabitacion, Rooms, FirebaseToken
 
-src/main/resources/db/migration/
-├─ V1__esquema_inicial.sql
-└─ V2__imagenes_catalogo.sql      (imagen_url en sedes y categorias)
+src/main/resources/
+├─ application.yaml             configuracion local
+├─ application-cloud.yaml       perfil para Render
+├─ application-prod.yaml        perfil de produccion
+└─ db/migration/
+   ├─ V1__esquema_inicial.sql
+   ├─ V2__imagenes_catalogo.sql
+   ├─ V3__descripcion_cargos_legible.sql
+   ├─ V4__anular_cargos_reservas_canceladas.sql
+   ├─ V5__servicio_habitacion.sql
+   └─ V6__proveedor_social.sql
+
+Dockerfile           imagen de despliegue (Java 25)
+render.yaml          blueprint: web + PostgreSQL
 ```
 
 ---
 
-## 12. Pendiente / siguiente fase
+## 12. Servicio a la habitación
+
+El cliente pide productos desde la app; **recepción los aprueba y el importe
+se carga al folio**, que se liquida en el check-out. No es una tienda: no hay
+pago en línea ni carrito persistente.
+
+```
+Cliente pide  →  PENDIENTE
+Recepción aprueba  →  APROBADA  (crea cargo CONSUMO en el folio)
+Recepción rechaza  →  RECHAZADA (motivo obligatorio)
+Recepción entrega  →  ENTREGADA
+```
+
+**Reglas:**
+
+| Regla | Motivo |
+|---|---|
+| Solo con estadía ACTIVA (check-in hecho) | El cargo necesita un folio al que ir |
+| El total lo calcula el servidor | El cliente nunca envía precios |
+| Nombre y precio congelados en la línea | Si sube el producto, la solicitud antigua no cambia |
+| Aprobar es idempotente | Reintentar no duplica el cargo |
+| Se anula, nunca se borra | Trazabilidad contable |
+
+---
+
+## 13. Registro walk-in
+
+Alta en mostrador para huéspedes sin reserva. Pensado para que **el
+recepcionista rellene todo**: el cliente no necesita usar la app.
+
+| Caso | Resultado |
+|---|---|
+| Documento y email nuevos | Crea `Usuario` (rol CLIENTE) + `Huesped` + contraseña temporal |
+| Documento ya existe | Reutiliza la ficha, sin contraseña nueva |
+| Email ya existe | Reutiliza la cuenta, crea solo la ficha |
+
+La contraseña temporal se genera con `SecureRandom` (10 caracteres, alfabeto
+sin ambigüedades) y **se devuelve una única vez** en la respuesta.
+
+---
+
+## 14. Login social
+
+El cliente entra con Facebook. El flujo real es:
+
+```
+SDK de Facebook → token  →  Firebase Auth  →  ID Token  →  POST /api/auth/social
+```
+
+El **token de Facebook nunca llega al backend**; lo que viaja es el ID Token
+de Firebase, cuya firma se verifica con el service account.
+
+**Protección contra Account Takeover** (lo importante):
+
+| Caso | Respuesta |
+|---|---|
+| Email nuevo | Crea la cuenta como CLIENTE |
+| Mismo proveedor y `proveedor_id` | Inicia sesión |
+| Mismo email, distinto `proveedor_id` | `409 PROVEEDOR_ID_MISMATCH` |
+| Email con contraseña (LOCAL) | **`409 ACCOUNT_LINK_REQUIRED`** |
+
+El último caso es el crítico: **nunca se vincula automáticamente por email**.
+Si existe una cuenta con contraseña, el usuario debe iniciar sesión normal y
+vincular Facebook desde su perfil.
+
+Si `app.firebase.credentials` está vacío, la verificación funciona en **modo
+mock** (desarrollo sin credenciales).
+
+---
+
+## 15. Pendiente / siguiente fase
 
 | Ítem | Nota |
 |---|---|
 | Envío real de push (APNs) | La tabla `dispositivo_push` está lista; falta el cliente APNs |
+| Vincular Facebook desde perfil | Endpoint para convertir una cuenta LOCAL en social |
+| Sign in with Apple real | Hoy es solo visual (regla 4.8 de App Store) |
 | Facturación electrónica SUNAT | Fuera de alcance |
 | Channel manager (Booking, Expedia) | Integración externa |
 | Night audit automático | El cargo por noche ya existe; falta el cierre diario programado |
-| Frontend Angular | El backend expone todo lo necesario |
