@@ -78,3 +78,43 @@ actor TokenStore {
         cache = nil
     }
 }
+
+// MARK: - Credenciales recordadas
+
+/// Guarda el correo del último acceso para rellenarlo automáticamente.
+///
+/// Solo se recuerda el **email**, nunca la contraseña: guardar contraseñas en
+/// UserDefaults es una vulnerabilidad clásica. Para el "recordarme" completo
+/// se usa Face ID, que desbloquea el JWT del Keychain.
+enum CredencialesRecordadas {
+
+    private static let clave = "hotel.emailRecordado"
+    private static let claveActivo = "hotel.recordarActivo"
+
+    /// ¿El usuario marcó "Recordarme"?
+    static var activo: Bool {
+        get { UserDefaults.standard.bool(forKey: claveActivo) }
+        set { UserDefaults.standard.set(newValue, forKey: claveActivo) }
+    }
+
+    static var email: String? {
+        get { UserDefaults.standard.string(forKey: clave) }
+        set {
+            if let newValue, !newValue.isEmpty {
+                UserDefaults.standard.set(newValue, forKey: clave)
+            } else {
+                UserDefaults.standard.removeObject(forKey: clave)
+            }
+        }
+    }
+
+    static func guardar(email: String) {
+        self.email = email
+        activo = true
+    }
+
+    static func olvidar() {
+        UserDefaults.standard.removeObject(forKey: clave)
+        activo = false
+    }
+}

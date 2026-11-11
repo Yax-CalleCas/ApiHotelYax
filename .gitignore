@@ -11,4 +11,8 @@ xcuserdata/
 DerivedData/
 build/
 .env
+# Secretos de Firebase y Facebook: nunca al repositorio
+GoogleService-Info.plist
+*service-account*.json
+*firebase-adminsdk*.json
 EOF

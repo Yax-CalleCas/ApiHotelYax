@@ -44,7 +44,7 @@ final class ReservaStore {
         } catch {
             reservas = persistencia.reservasGuardadas()
             desdeCache = !reservas.isEmpty
-            error = "No se pudieron cargar las reservas."
+            self.error = "No se pudieron cargar las reservas."
         }
     }
 
@@ -91,7 +91,7 @@ final class ReservaStore {
 
         // Aviso local si el depósito no se paga a tiempo.
         if let expira = FechaAPI.parsear(reserva.expiraEn) {
-            NotificacionService.programarAvisoExpiracion(
+            await NotificacionService.programarAvisoExpiracion(
                 codigo: reserva.codigo, expiraEn: expira)
         }
 

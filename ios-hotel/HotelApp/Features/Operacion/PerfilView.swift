@@ -280,7 +280,7 @@ struct CambiarPasswordSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cambiar la contraseña."
+            self.error = "No se pudo cambiar la contraseña."
         }
 
         guardando = false

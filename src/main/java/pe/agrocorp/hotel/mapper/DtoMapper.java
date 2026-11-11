@@ -25,7 +25,8 @@ public class DtoMapper {
         if (u == null) return null;
         return new UsuarioDto(
                 u.getId(), u.getNombre(), u.getEmail(), u.getTelefono(), u.getFotoUrl(),
-                u.getActivo(), u.getMotivoDesactivacion(), u.getUltimoLogin(),
+                u.getActivo(), u.getMotivoDesactivacion(), u.getProveedor(),
+                u.getUltimoLogin(),
                 u.getRoles().stream().map(this::toDto).collect(Collectors.toSet()),
                 u.getSedes().stream().map(this::toDto).collect(Collectors.toSet()),
                 u.getRoles().stream()

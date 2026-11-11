@@ -29,6 +29,12 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.registrar(request));
     }
 
+    /** Login social (mock OAuth). 409 si la cuenta exige vinculacion manual. */
+    @PostMapping("/social")
+    public ResponseEntity<AuthResponse> social(@Valid @RequestBody SocialLoginRequest request) {
+        return ResponseEntity.ok(authService.loginSocial(request));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<UsuarioDto> perfil() {
         return ResponseEntity.ok(authService.perfil());

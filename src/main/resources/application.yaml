@@ -2,6 +2,12 @@ app:
   jwt:
     secret: ${JWT_SECRET:clave-de-desarrollo-para-hotel-agrocorp-2026-32chars}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  firebase:
+    # Ruta al service account JSON de Firebase (NUNCA en el repo).
+    # Descargar de: Firebase Console > Configuracion > Cuentas de servicio.
+    # Si esta vacio, la validacion social cae al modo mock (desarrollo).
+    credentials: ${FIREBASE_CREDENTIALS:}
+    project-id: ${FIREBASE_PROJECT_ID:}
   auth:
     max-intentos: ${AUTH_MAX_INTENTOS:5}
     bloqueo-nivel1-segundos: ${AUTH_BLOQUEO_NIVEL1_SEGUNDOS:60}

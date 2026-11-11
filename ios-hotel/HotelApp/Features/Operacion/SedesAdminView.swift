@@ -99,7 +99,7 @@ struct SedesAdminView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar las sedes."
+            self.error = "No se pudieron cargar las sedes."
         }
 
         cargando = false
@@ -251,7 +251,7 @@ struct EditarSedeSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo guardar la sede."
+            self.error = "No se pudo guardar la sede."
         }
 
         guardando = false

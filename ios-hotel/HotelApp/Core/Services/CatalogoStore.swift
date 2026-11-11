@@ -93,7 +93,7 @@ final class CatalogoStore {
             error = apiError.mensajeUsuario
             resultados = []
         } catch {
-            error = "No se pudo consultar la disponibilidad."
+            self.error = "No se pudo consultar la disponibilidad."
             resultados = []
         }
     }

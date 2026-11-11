@@ -35,6 +35,15 @@ public class Usuario {
     @Column(length = 30)
     private String telefono;
 
+    /** Origen de la cuenta: LOCAL (contrasena) o social (FACEBOOK, APPLE). */
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private String proveedor = Proveedor.LOCAL;
+
+    /** Identificador del usuario en el proveedor social. NULL si es LOCAL. */
+    @Column(name = "proveedor_id", length = 100)
+    private String proveedorId;
+
     @Column(name = "foto_url", length = 500)
     private String fotoUrl;
 
@@ -95,6 +104,11 @@ public class Usuario {
 
     public boolean tieneRol(String nombre) {
         return roles.stream().anyMatch(r -> r.getNombre().equalsIgnoreCase(nombre));
+    }
+
+    /** La cuenta se creo con contrasena y puede iniciar sesion local. */
+    public boolean esLocal() {
+        return Proveedor.LOCAL.equals(proveedor);
     }
 
     public String rolPrincipal() {

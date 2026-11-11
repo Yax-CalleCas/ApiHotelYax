@@ -10,7 +10,7 @@ enum NotificacionService {
     }
 
     /// Avisa cuando una reserva pendiente está por expirar.
-    static func programarAvisoExpiracion(codigo: String, expiraEn: Date) {
+    static func programarAvisoExpiracion(codigo: String, expiraEn: Date) async {
         let centro = UNUserNotificationCenter.current()
         centro.removePendingNotificationRequests(withIdentifiers: ["reserva.expira"])
 
@@ -26,7 +26,7 @@ enum NotificacionService {
             [.year, .month, .day, .hour, .minute, .second], from: aviso)
         let disparador = UNCalendarNotificationTrigger(dateMatching: componentes, repeats: false)
 
-        centro.add(UNNotificationRequest(
+        try? await centro.add(UNNotificationRequest(
             identifier: "reserva.expira", content: contenido, trigger: disparador))
     }
 
@@ -57,7 +57,7 @@ enum NotificacionService {
             return
         }
 
-        centro.add(UNNotificationRequest(
+        try? await centro.add(UNNotificationRequest(
             identifier: "reserva.\(reservaId)",
             content: contenido,
             trigger: nil))

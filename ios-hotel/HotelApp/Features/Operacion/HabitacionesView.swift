@@ -345,7 +345,7 @@ struct DetalleHabitacionSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cambiar el estado."
+            self.error = "No se pudo cambiar el estado."
         }
 
         procesando = false
@@ -370,7 +370,7 @@ struct DetalleHabitacionSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo registrar la incidencia."
+            self.error = "No se pudo registrar la incidencia."
         }
 
         reportando = false

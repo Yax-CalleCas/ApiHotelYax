@@ -196,7 +196,7 @@ struct TareasView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar las tareas."
+            self.error = "No se pudieron cargar las tareas."
         }
 
         cargando = false
@@ -213,7 +213,7 @@ struct TareasView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo actualizar la tarea."
+            self.error = "No se pudo actualizar la tarea."
         }
 
         procesando = nil

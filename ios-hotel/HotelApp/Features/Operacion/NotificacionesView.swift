@@ -115,7 +115,7 @@ struct NotificacionesView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar las notificaciones."
+            self.error = "No se pudieron cargar las notificaciones."
         }
 
         cargando = false

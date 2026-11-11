@@ -80,6 +80,67 @@ final class SesionStore {
         }
     }
 
+    // MARK: - Login social
+
+    /// Login con proveedor social (mock). Devuelve 409 si requiere vinculación.
+    func iniciarSesionSocial(proveedor: String, cuenta: CuentaSocial) async -> ResultadoLogin {
+        cargando = true
+        defer { cargando = false }
+
+        do {
+            let respuesta = try await api.loginSocial(SocialLoginRequest(
+                proveedor: proveedor,
+                token: "mock-\(proveedor.lowercased())-\(cuenta.email)",
+                email: cuenta.email,
+                nombre: cuenta.nombre,
+                apellido: cuenta.apellido,
+                emailVerificado: true))
+
+            await tokenStore.guardar(respuesta.accessToken)
+            estado = .autenticado(respuesta.usuario)
+            return .exito
+        } catch let error as APIError {
+            return .fallo(mensaje: error.mensajeUsuario,
+                          intentosRestantes: nil,
+                          motivo: error.motivo)
+        } catch {
+            return .fallo(mensaje: "No se pudo iniciar sesión con \(proveedor).",
+                          intentosRestantes: nil, motivo: nil)
+        }
+    }
+
+    /// Login real con Facebook: el ID Token de Firebase viaja al backend.
+    func iniciarSesionFacebookReal() async -> ResultadoLogin {
+        cargando = true
+        defer { cargando = false }
+
+        do {
+            let credencial = try await SocialAuthManager.entrarConFacebook()
+
+            let respuesta = try await api.loginSocial(SocialLoginRequest(
+                proveedor: "FACEBOOK",
+                token: credencial.idToken,
+                email: credencial.email ?? "",
+                nombre: credencial.nombre,
+                apellido: nil,
+                emailVerificado: true))
+
+            await tokenStore.guardar(respuesta.accessToken)
+            estado = .autenticado(respuesta.usuario)
+            return .exito
+        } catch let error as SocialAuthManager.ErrorSocial {
+            return .fallo(mensaje: error.errorDescription ?? "Error de Facebook.",
+                          intentosRestantes: nil, motivo: "SOCIAL_CANCELADO")
+        } catch let error as APIError {
+            return .fallo(mensaje: error.mensajeUsuario,
+                          intentosRestantes: nil,
+                          motivo: error.motivo)
+        } catch {
+            return .fallo(mensaje: "No se pudo iniciar sesión con Facebook.",
+                          intentosRestantes: nil, motivo: nil)
+        }
+    }
+
     // MARK: - Registro
 
     func registrar(nombre: String, email: String, password: String,

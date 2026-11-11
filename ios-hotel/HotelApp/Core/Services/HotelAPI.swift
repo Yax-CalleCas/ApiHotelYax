@@ -43,6 +43,11 @@ final class HotelAPI {
         try await client.get("auth/me")
     }
 
+    /// Login social (mock OAuth). Lanza 409 si requiere vinculación manual.
+    func loginSocial(_ request: SocialLoginRequest) async throws -> AuthResponse {
+        try await client.post("auth/social", body: request)
+    }
+
     /// Cambio de contraseña del propio usuario.
     func cambiarPassword(actual: String, nueva: String) async throws -> Usuario {
         try await client.post("auth/cambiar-password",
@@ -430,5 +435,96 @@ final class HotelAPI {
 
     func desactivarSede(id: Int) async throws {
         try await client.delete("admin/sedes/\(id)")
+    }
+
+    // ==================================================================
+    // MARK: - Servicio a la habitación
+    // ==================================================================
+
+    /// Catálogo de productos activos (cliente y recepción).
+    func productos(categoria: String? = nil) async throws -> [Producto] {
+        var query: [String: String] = [:]
+        if let categoria, !categoria.isEmpty { query["categoria"] = categoria }
+        return try await client.get("productos", query: query)
+    }
+
+    // ---- Cliente ----
+
+    /// Crea una solicitud. Solo funciona con check-in activo.
+    func crearSolicitud(items: [ItemSolicitudRequest],
+                        observaciones: String?) async throws -> SolicitudConsumo {
+        try await client.post("servicio-habitacion",
+                              body: CrearSolicitudRequest(items: items,
+                                                          observaciones: observaciones))
+    }
+
+    func misSolicitudes() async throws -> [SolicitudConsumo] {
+        try await client.get("servicio-habitacion/mias")
+    }
+
+    func cancelarSolicitud(id: Int) async throws -> SolicitudConsumo {
+        try await client.post("servicio-habitacion/\(id)/cancelar")
+    }
+
+    // ---- Recepción ----
+
+    func solicitudesPendientes() async throws -> [SolicitudConsumo] {
+        try await client.get("servicio-habitacion/pendientes")
+    }
+
+    func solicitudes(estado: String) async throws -> [SolicitudConsumo] {
+        try await client.get("servicio-habitacion/estado/\(estado)")
+    }
+
+    func solicitud(id: Int) async throws -> SolicitudConsumo {
+        try await client.get("servicio-habitacion/\(id)")
+    }
+
+    /// Aprueba y carga al folio. Idempotente.
+    func aprobarSolicitud(id: Int, observacion: String? = nil) async throws -> SolicitudConsumo {
+        try await client.post("servicio-habitacion/\(id)/aprobar",
+                              body: AprobarSolicitudRequest(observacion: observacion))
+    }
+
+    func rechazarSolicitud(id: Int, motivo: String) async throws -> SolicitudConsumo {
+        try await client.post("servicio-habitacion/\(id)/rechazar",
+                              body: RechazarSolicitudRequest(motivo: motivo))
+    }
+
+    func entregarSolicitud(id: Int) async throws -> SolicitudConsumo {
+        try await client.post("servicio-habitacion/\(id)/entregar")
+    }
+
+    // ---- Administración del catálogo ----
+
+    func catalogoAdmin() async throws -> [Producto] {
+        try await client.get("admin/productos")
+    }
+
+    func crearProducto(_ request: CrearProductoRequest) async throws -> Producto {
+        try await client.post("admin/productos", body: request)
+    }
+
+    func actualizarProducto(id: Int,
+                            request: ActualizarProductoRequest) async throws -> Producto {
+        try await client.put("admin/productos/\(id)", body: request)
+    }
+
+    // ==================================================================
+    // MARK: - Registro walk-in (recepción)
+    // ==================================================================
+
+    /// Alta en mostrador: crea cliente si no existe y devuelve las credenciales.
+    func walkIn(_ request: WalkInRequest) async throws -> WalkInResponse {
+        try await client.post("reception/walk-in", body: request)
+    }
+
+    /// Comprobación previa: ¿este documento ya tiene ficha?
+    func buscarHuesped(tipoDocumento: String,
+                       numeroDocumento: String) async throws -> BusquedaHuespedResponse {
+        try await client.get("reception/walk-in/buscar", query: [
+            "tipoDocumento": tipoDocumento,
+            "numeroDocumento": numeroDocumento,
+        ])
     }
 }

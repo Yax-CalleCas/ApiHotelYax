@@ -199,7 +199,7 @@ struct DetalleReservaOperacionView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo hacer check-in."
+            self.error = "No se pudo hacer check-in."
         }
 
         procesando = false
@@ -220,7 +220,7 @@ struct DetalleReservaOperacionView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo hacer check-out."
+            self.error = "No se pudo hacer check-out."
         }
 
         procesando = false
@@ -248,7 +248,7 @@ struct DetalleReservaOperacionView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cobrar el saldo."
+            self.error = "No se pudo cobrar el saldo."
         }
 
         procesando = false

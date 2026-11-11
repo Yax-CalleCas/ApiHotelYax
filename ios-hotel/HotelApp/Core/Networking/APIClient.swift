@@ -188,7 +188,7 @@ actor APIClient {
                 status: http.statusCode,
                 error: "ERROR",
                 message: mensajeGenerico(http.statusCode),
-                path: nil, motivo: nil, correlationId: nil,
+                path: nil, correlationId: nil, motivo: nil,
                 fieldErrors: nil, intentosRestantes: nil,
                 reintentarEnSegundos: nil, bloqueadoHasta: nil, nivel: nil)
         }

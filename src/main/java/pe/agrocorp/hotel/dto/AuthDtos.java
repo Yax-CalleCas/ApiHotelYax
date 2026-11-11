@@ -22,6 +22,22 @@ public final class AuthDtos {
             @NotBlank String password) {
     }
 
+    /**
+     * Login social (mock de OAuth).
+     *
+     * El cliente envía lo que el SDK del proveedor le devolvió. En producción
+     * el backend validaría {@code token} contra Meta/Apple; aquí se simula,
+     * pero las reglas de vinculación son las reales.
+     */
+    public record SocialLoginRequest(
+            @NotBlank String proveedor,
+            @NotBlank @Size(max = 200) String token,
+            @NotBlank @Email @Size(max = 150) String email,
+            @Size(max = 100) String nombre,
+            @Size(max = 100) String apellido,
+            Boolean emailVerificado) {
+    }
+
     public record RegisterRequest(
             @NotBlank @Size(min = 3, max = 100) String nombre,
             @NotBlank @Email @Size(max = 150) String email,
@@ -43,6 +59,7 @@ public final class AuthDtos {
             String fotoUrl,
             Boolean activo,
             String motivoDesactivacion,
+            String proveedor,
             OffsetDateTime ultimoLogin,
             Set<RolDto> roles,
             Set<SedeDto> sedes,

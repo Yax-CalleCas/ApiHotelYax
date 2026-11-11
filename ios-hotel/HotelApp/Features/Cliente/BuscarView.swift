@@ -506,7 +506,7 @@ struct ConfirmarReservaSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo crear la reserva."
+            self.error = "No se pudo crear la reserva."
         }
 
         creando = false

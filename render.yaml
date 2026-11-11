@@ -1,0 +1,44 @@
+# Blueprint de Render: backend + PostgreSQL.
+#
+# Uso: Render Dashboard > New > Blueprint > conecta el repo.
+# Las variables marcadas con sync:false se rellenan a mano en el panel
+# (son secretos y no deben estar en el repositorio).
+
+services:
+  - type: web
+    name: hotel-pms-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: cloud
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_SEED_ENABLED
+        value: "true"
+      - key: APP_CORS_ORIGINS
+        value: "https://hotel-pms-api.onrender.com"
+      - key: JDBC_DATABASE_URL
+        fromDatabase:
+          name: hotel-pms-db
+          property: connectionString
+      - key: DB_USER
+        fromDatabase:
+          name: hotel-pms-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: hotel-pms-db
+          property: password
+      - key: FIREBASE_CREDENTIALS
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+
+databases:
+  - name: hotel-pms-db
+    plan: free
+    databaseName: hotelmg
+    user: hotel

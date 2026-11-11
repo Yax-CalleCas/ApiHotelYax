@@ -139,7 +139,7 @@ struct PagosPendientesView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo aprobar el pago."
+            self.error = "No se pudo aprobar el pago."
         }
 
         procesando = nil
@@ -157,7 +157,7 @@ struct PagosPendientesView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo rechazar el pago."
+            self.error = "No se pudo rechazar el pago."
         }
 
         procesando = nil

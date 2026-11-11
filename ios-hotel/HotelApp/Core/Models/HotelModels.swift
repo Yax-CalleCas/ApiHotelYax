@@ -36,6 +36,38 @@ struct CambiarPasswordRequest: Encodable, Sendable {
     let passwordNueva: String
 }
 
+/// Login social (mock OAuth). El token simula lo que devuelve el SDK.
+struct SocialLoginRequest: Encodable, Sendable {
+    let proveedor: String
+    let token: String
+    let email: String
+    let nombre: String?
+    let apellido: String?
+    let emailVerificado: Bool
+}
+
+/// Cuenta ofrecida en el selector del proveedor social (mock).
+struct CuentaSocial: Identifiable, Sendable {
+    let id = UUID()
+    let nombre: String
+    let apellido: String
+    let email: String
+    let iniciales: String
+    let avatarColor: (Double, Double, Double)
+
+    static let demo: [CuentaSocial] = [
+        CuentaSocial(nombre: "Carlos", apellido: "Mendoza Rios",
+                     email: "carlos.mendoza@example.com",
+                     iniciales: "CM", avatarColor: (0.11, 0.36, 0.60)),
+        CuentaSocial(nombre: "Ana", apellido: "Torres Vega",
+                     email: "ana.torres@example.com",
+                     iniciales: "AT", avatarColor: (0.02, 0.47, 0.34)),
+        CuentaSocial(nombre: "Cliente", apellido: "Demo",
+                     email: "cliente@hotel.com",
+                     iniciales: "CD", avatarColor: (0.78, 0.45, 0.03)),
+    ]
+}
+
 struct Usuario: Decodable, Identifiable, Equatable, Sendable {
     let id: Int
     let nombre: String
@@ -44,6 +76,8 @@ struct Usuario: Decodable, Identifiable, Equatable, Sendable {
     let fotoUrl: String?
     let activo: Bool
     let motivoDesactivacion: String?
+    /// LOCAL si la cuenta tiene contraseña, FACEBOOK/APPLE si es social.
+    let proveedor: String?
     let ultimoLogin: String?
     let roles: [Rol]
     let sedes: [Sede]

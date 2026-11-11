@@ -106,7 +106,7 @@ struct UsuariosAdminView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar los usuarios."
+            self.error = "No se pudieron cargar los usuarios."
         }
 
         cargando = false
@@ -243,7 +243,7 @@ struct CrearUsuarioSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo crear el usuario."
+            self.error = "No se pudo crear el usuario."
         }
 
         guardando = false
@@ -365,7 +365,7 @@ struct DetalleUsuarioSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo resetear la contraseña."
+            self.error = "No se pudo resetear la contraseña."
         }
 
         procesando = false
@@ -386,7 +386,7 @@ struct DetalleUsuarioSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cambiar el estado."
+            self.error = "No se pudo cambiar el estado."
         }
 
         procesando = false
@@ -404,7 +404,7 @@ struct DetalleUsuarioSheet: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo desbloquear la cuenta."
+            self.error = "No se pudo desbloquear la cuenta."
         }
 
         procesando = false

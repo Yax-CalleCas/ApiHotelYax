@@ -245,7 +245,7 @@ struct ReportesView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar los reportes."
+            self.error = "No se pudieron cargar los reportes."
         }
 
         cargando = false

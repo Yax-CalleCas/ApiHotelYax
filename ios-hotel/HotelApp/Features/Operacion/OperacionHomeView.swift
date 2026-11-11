@@ -9,6 +9,7 @@ struct OperacionHomeView: View {
     @Environment(CatalogoStore.self) private var catalogo
 
     @State private var sedeId: Int?
+    @State private var mostrandoWalkIn = false
 
     var body: some View {
         ScrollView {
@@ -40,6 +41,11 @@ struct OperacionHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cargar() }
         .task { await cargar() }
+        .sheet(isPresented: $mostrandoWalkIn) {
+            if let sede = sedeId ?? usuario.sedePrincipal?.id {
+                WalkInView(sedeId: sede)
+            }
+        }
     }
 
     // MARK: - Subvistas
@@ -138,6 +144,22 @@ struct OperacionHomeView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    if usuario.puedeOperar {
+                        Button {
+                            mostrandoWalkIn = true
+                        } label: {
+                            atajo("Nuevo huésped", "person.badge.plus", Tema.exito)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    NavigationLink {
+                        SolicitudesRecepcionView()
+                    } label: {
+                        atajo("Servicio hab.", "bell.badge.fill", Tema.dorado)
+                    }
+                    .buttonStyle(.plain)
+
                     NavigationLink {
                         HabitacionesView()
                     } label: {

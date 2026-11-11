@@ -1,0 +1,55 @@
+# Perfil para despliegue en la nube (Render, Railway, Fly.io).
+#
+# Variables de entorno que hay que definir en el panel del proveedor:
+#   JDBC_DATABASE_URL  jdbc:postgresql://host:5432/base?sslmode=require
+#   DB_USER            usuario de la base
+#   DB_PASSWORD        contrasena de la base
+#   JWT_SECRET         cadena de al menos 32 caracteres
+#   APP_CORS_ORIGINS   dominios permitidos, separados por coma
+#
+# Nota: DATABASE_URL de Render usa el esquema postgres://, que no es JDBC.
+# Por eso se usa JDBC_DATABASE_URL, que se construye a mano en el panel.
+
+spring:
+  datasource:
+    url: ${JDBC_DATABASE_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      max-lifetime: 600000
+  jpa:
+    show-sql: false
+  flyway:
+    clean-disabled: true
+
+server:
+  port: ${PORT:8082}
+  error:
+    include-message: never
+
+logging:
+  level:
+    root: WARN
+    pe.agrocorp.hotel: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  seed:
+    # En la nube conviene sembrar la primera vez para tener los usuarios demo.
+    enabled: ${APP_SEED_ENABLED:true}
+  firebase:
+    credentials: ${FIREBASE_CREDENTIALS:}
+    project-id: ${FIREBASE_PROJECT_ID:}
+  cors:
+    origins: ${APP_CORS_ORIGINS:}

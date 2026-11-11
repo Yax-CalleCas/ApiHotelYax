@@ -41,6 +41,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final DtoMapper mapper;
     private final AuthProperties authProperties;
+    private final FirebaseTokenService firebaseTokenService;
 
     // ------------------------------------------------------------------
     // Registro (solo CLIENTE)
@@ -85,6 +86,126 @@ public class AuthService {
         UsuarioPrincipal principal = new UsuarioPrincipal(guardado);
         return new AuthResponse(jwtTokenProvider.generarToken(principal), "Bearer",
                 mapper.toDto(guardado));
+    }
+
+    // ------------------------------------------------------------------
+    // Login social (mock OAuth)
+    // ------------------------------------------------------------------
+
+    /**
+     * Login con proveedor social.
+     *
+     * Reglas de seguridad (OWASP / prevencion de Account Takeover):
+     *  1. Email nuevo            -> crea CLIENTE con proveedor social.
+     *  2. Mismo proveedor + id   -> inicia sesion normal.
+     *  3. Mismo email, otro id   -> 409 PROVEEDOR_ID_MISMATCH.
+     *  4. Email LOCAL existente  -> 409 ACCOUNT_LINK_REQUIRED (no auto-vincula).
+     *
+     * El punto 4 es el critico: si alguien crea una cuenta de Facebook con el
+     * email de un cliente con contrasena, NO se le da acceso. Tiene que
+     * iniciar sesion normal y vincular desde su perfil.
+     */
+    @Transactional
+    public AuthResponse loginSocial(SocialLoginRequest request) {
+        String proveedor = request.proveedor().trim().toUpperCase();
+        if (!Proveedor.esSocial(proveedor)) {
+            throw new BusinessException("Proveedor no soportado: " + request.proveedor(),
+                    HttpStatus.BAD_REQUEST, "PROVEEDOR_INVALIDO");
+        }
+
+        // Token del SDK. Con credenciales se valida contra Firebase; sin ellas
+        // (desarrollo) se deriva un id estable del propio token.
+        var identidad = firebaseTokenService.verificar(
+                request.token(), request.email().trim().toLowerCase(),
+                request.nombre());
+        String proveedorId = identidad.proveedorId();
+        String email = identidad.email().trim().toLowerCase();
+
+        // 1) Cuenta ya vinculada a este mismo perfil social.
+        var porProveedor = usuarioRepository.findByProveedorAndProveedorId(proveedor, proveedorId);
+        if (porProveedor.isPresent()) {
+            return sesionDe(porProveedor.get());
+        }
+
+        // 2) Ya existe una cuenta con ese email.
+        var porEmail = usuarioRepository.findByEmailIgnoreCase(email);
+        if (porEmail.isPresent()) {
+            Usuario existente = porEmail.get();
+
+            // 2a) Es del mismo proveedor pero con otro id: token de otra cuenta.
+            if (Proveedor.esSocial(existente.getProveedor())) {
+                throw new BusinessException(
+                        "Ese correo ya esta vinculado a otro perfil social",
+                        HttpStatus.CONFLICT, "PROVEEDOR_ID_MISMATCH");
+            }
+
+            // 2b) Cuenta LOCAL con contrasena: NUNCA auto-vincular.
+            throw new BusinessException(
+                    "Ya tienes una cuenta con contrasena. Inicia sesion con tu correo "
+                            + "y conecta " + proveedor + " desde tu perfil.",
+                    HttpStatus.CONFLICT, "ACCOUNT_LINK_REQUIRED");
+        }
+
+        // 3) Email nuevo: alta automatica como CLIENTE.
+        return sesionDe(crearUsuarioSocial(request, email, proveedor, proveedorId));
+    }
+
+    /** Crea la cuenta social. La contrasena aleatoria cumple el NOT NULL. */
+    private Usuario crearUsuarioSocial(SocialLoginRequest request, String email,
+                                       String proveedor, String proveedorId) {
+        Rol rolCliente = rolRepository.findByNombreIgnoreCase("CLIENTE")
+                .orElseThrow(() -> new BusinessException("Rol CLIENTE no configurado",
+                        HttpStatus.INTERNAL_SERVER_ERROR));
+
+        String nombre = (request.nombre() != null && !request.nombre().isBlank())
+                ? request.nombre().trim()
+                : email.substring(0, email.indexOf('@'));
+
+        Usuario usuario = Usuario.builder()
+                .nombre(nombre)
+                .email(email)
+                .password(passwordEncoder.encode(passwordAleatoria()))
+                .activo(true)
+                .proveedor(proveedor)
+                .proveedorId(proveedorId)
+                .roles(Set.of(rolCliente))
+                .build();
+
+        Usuario guardado = usuarioRepository.save(usuario);
+
+        // Ficha de huesped para poder reservar, igual que en el registro local.
+        String[] partes = nombre.split(" ", 2);
+        huespedRepository.save(Huesped.builder()
+                .usuario(guardado)
+                .tipoDocumento("DNI")
+                .numeroDocumento("SOC-" + guardado.getId())
+                .nombres(partes[0])
+                .apellidos(partes.length > 1 ? partes[1] : "")
+                .email(guardado.getEmail())
+                .build());
+
+        log.info("Cuenta {} creada via {}: {}", proveedor, email, guardado.getId());
+        return guardado;
+    }
+
+    private AuthResponse sesionDe(Usuario usuario) {
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new BusinessException("La cuenta esta desactivada. Contacta al administrador.",
+                    HttpStatus.UNAUTHORIZED, "CUENTA_INACTIVA");
+        }
+
+        usuario.setUltimoLogin(OffsetDateTime.now());
+        usuarioRepository.save(usuario);
+
+        UsuarioPrincipal principal = new UsuarioPrincipal(usuario);
+        return new AuthResponse(jwtTokenProvider.generarToken(principal), "Bearer",
+                mapper.toDto(usuario));
+    }
+
+    private static String passwordAleatoria() {
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
     }
 
     // ------------------------------------------------------------------

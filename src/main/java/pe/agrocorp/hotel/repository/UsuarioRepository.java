@@ -12,6 +12,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    java.util.Optional<Usuario> findByProveedorAndProveedorId(String proveedor, String proveedorId);
+
     List<Usuario> findAllByOrderByNombreAsc();
 
     @org.springframework.data.jpa.repository.Query("""

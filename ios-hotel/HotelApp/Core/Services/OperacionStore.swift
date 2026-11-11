@@ -49,7 +49,7 @@ final class OperacionStore {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cargar el panel."
+            self.error = "No se pudo cargar el panel."
         }
     }
 
@@ -66,7 +66,7 @@ final class OperacionStore {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudieron cargar las habitaciones."
+            self.error = "No se pudieron cargar las habitaciones."
         }
     }
 

@@ -476,7 +476,7 @@ struct DetalleReservaView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo registrar el pago."
+            self.error = "No se pudo registrar el pago."
         }
 
         pagando = false
@@ -495,7 +495,7 @@ struct DetalleReservaView: View {
         } catch let apiError as APIError {
             error = apiError.mensajeUsuario
         } catch {
-            error = "No se pudo cancelar la reserva."
+            self.error = "No se pudo cancelar la reserva."
         }
 
         cancelando = false
