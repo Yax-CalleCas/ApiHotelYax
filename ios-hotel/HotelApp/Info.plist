@@ -49,6 +49,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>La cámara se usa para escanear el código QR del depósito y el de la reserva al hacer el check-in.</string>
 
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Se accede a tus fotos para subir imágenes de habitaciones y sedes al catálogo del hotel.</string>
+
 	<!-- ================= FACEBOOK LOGIN =================
 	     Reemplaza PON_AQUI_* con los valores de tu app en
 	     developers.facebook.com > Configuracion > Basica:

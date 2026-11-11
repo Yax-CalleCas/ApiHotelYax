@@ -38,6 +38,14 @@ spring:
   application:
     name: hotel
 
+  # Subida de imagenes. El limite debe ser mayor que el tope de negocio
+  # (8 MB en ImagenService): si el contenedor corta antes, el usuario recibe
+  # un error generico en lugar del mensaje claro del servicio.
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 12MB
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hotelmg?sslmode=disable}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}

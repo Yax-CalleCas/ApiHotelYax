@@ -53,6 +53,15 @@ enum AppConfig {
             return URL(string: ruta)
         }
 
+        // Las fotos subidas se sirven desde el API (/api/imagenes/N), no desde
+        // el sitio web. Usar webURL daria 404 porque el frontend es estatico.
+        if ruta.hasPrefix("/api/") {
+            let limpia = String(ruta.dropFirst())
+            // baseURL ya termina en /api
+            let sinApi = limpia.hasPrefix("api/") ? String(limpia.dropFirst(4)) : limpia
+            return baseURL.appendingPathComponent(sinApi)
+        }
+
         let limpia = ruta.hasPrefix("/") ? String(ruta.dropFirst()) : ruta
         return webURL.appendingPathComponent(limpia)
     }

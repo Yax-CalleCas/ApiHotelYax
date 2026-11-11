@@ -161,17 +161,18 @@ struct EditarSedeSheet: View {
                             campo("Ciudad", $ciudad)
                             campo("Teléfono", $telefono, teclado: .phonePad)
 
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 Text("Foto de la sede")
                                     .font(.system(size: 12, weight: .semibold))
 
-                                TextField("/img/sedes/piura.jpg", text: $imagenUrl)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .padding(10)
-                                    .background(Tema.fondo)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                // Subida directa desde la galería del iPhone.
+                                SelectorFoto(urlActual: imagenUrl.isEmpty ? nil : imagenUrl) { nueva in
+                                    imagenUrl = nueva
+                                }
+
+                                Text("O usa una de las fotos del catálogo:")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Tema.textoSecundario)
 
                                 HStack(spacing: 6) {
                                     ForEach(fotosSugeridas, id: \.0) { foto in

@@ -550,8 +550,20 @@ struct Folio: Codable, Identifiable, Equatable, Sendable {
     var pagosEnVerificacion: [Pago] { pagos.filter { $0.pendiente } }
 }
 
-/// QR del deposito generado por el backend (pasarela simulada).
-struct PagoQr: Decodable, Sendable {
+/// Imagen subida al backend.
+struct ImagenSubida: Decodable, Sendable {
+    let id: Int
+    /// Guardar en `imagenUrl`. Ej: /api/imagenes/42
+    let url: String
+    let ancho: Int
+    let alto: Int
+    let tamano: Int
+    let contentType: String
+    let nombre: String?
+    let yaExistia: Bool
+}
+
+/// QR del deposito generado por el backend (pasarela simulada).struct PagoQr: Decodable, Sendable {
     let pagoId: Int
     let monto: Decimal
     let estado: String

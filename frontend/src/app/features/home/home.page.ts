@@ -14,6 +14,7 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { NotificationService } from '../../core/services/notification.service';
+import { ImagenService } from '../../core/services/imagen.service';
 
 /** Landing pública: presentación del hotel, sedes y buscador de disponibilidad. */
 @Component({
@@ -436,6 +437,7 @@ import { NotificationService } from '../../core/services/notification.service';
 })
 export class HomePage implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly imagenes = inject(ImagenService);
   private readonly inventario = inject(InventarioService);
   private readonly search = inject(ReservationSearchService);
   private readonly notify = inject(NotificationService);
@@ -463,9 +465,9 @@ export class HomePage implements OnInit {
   readonly imagenHero = computed(() => {
     const sede = this.sedes().find((s) => s.id === this.sedeId);
     return (
-      sede?.imagenUrl ??
+      this.imagenes.urlAbsoluta(sede?.imagenUrl) ??
       (sede ? this.fotoSedePorCiudad(sede) : null) ??
-      this.sedes()[0]?.imagenUrl ??
+      this.imagenes.urlAbsoluta(this.sedes()[0]?.imagenUrl) ??
       '/img/sedes/lima.jpg'
     );
   });
@@ -640,7 +642,9 @@ export class HomePage implements OnInit {
 
   /** Foto de la sede; si el backend no la define, usa las fotos locales por ciudad. */
   imagenSede(sede: Sede): string | null {
-    return sede.imagenUrl ?? this.fotoSedePorCiudad(sede);
+    // Las fotos subidas se guardan como /api/imagenes/N y el backend vive en
+    // otro dominio: hay que resolverlas o el navegador pediria al sitio web.
+    return this.imagenes.urlAbsoluta(sede.imagenUrl) ?? this.fotoSedePorCiudad(sede);
   }
 
   private fotoSedePorCiudad(sede: Sede): string | null {
@@ -653,8 +657,13 @@ export class HomePage implements OnInit {
 
   /** Foto de la habitación; respaldo local según el nombre de la categoría. */
   fotoHabitacion(item: Disponibilidad): string | null {
-    if (item.imagenUrl) return item.imagenUrl;
+    if (item.imagenUrl) {
+      return this.imagenes.urlAbsoluta(item.imagenUrl) ?? this.fotoHabitacionLocal(item);
+    }
+    return this.fotoHabitacionLocal(item);
+  }
 
+  private fotoHabitacionLocal(item: Disponibilidad): string | null {
     const n = item.categoriaNombre.toLowerCase();
     if (n.includes('suite') || n.includes('presidencial')) return '/img/habitaciones/suite.jpg';
     if (n.includes('matrimonial')) return '/img/habitaciones/matrimonial.jpg';

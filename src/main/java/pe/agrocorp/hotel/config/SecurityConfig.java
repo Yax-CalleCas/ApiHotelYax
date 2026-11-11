@@ -59,6 +59,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/pago/qr/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/pago/qr/**").permitAll()
 
+                        // Imagenes del catalogo: lectura publica porque una
+                        // etiqueta <img> no envia el token. La subida y el
+                        // borrado siguen protegidos en el controlador.
+                        .requestMatchers(HttpMethod.GET, "/api/imagenes/**").permitAll()
+
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

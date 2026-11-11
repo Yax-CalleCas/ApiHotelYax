@@ -122,6 +122,31 @@ actor APIClient {
         return datos
     }
 
+    /// Sube un archivo como `multipart/form-data`.
+    func subirArchivo<T: Decodable & Sendable>(_ path: String,
+                                               datos: Data,
+                                               nombre: String,
+                                               campo: String = "archivo",
+                                               tipoMime: String = "image/jpeg") async throws -> T {
+        var request = try await construirRequest(method: "POST", path: path)
+
+        let limite = "----HotelPMS\(UUID().uuidString)"
+        request.setValue("multipart/form-data; boundary=\(limite)",
+                         forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        var cuerpo = Data()
+        cuerpo.append("--\(limite)\r\n".data(using: .utf8)!)
+        cuerpo.append("Content-Disposition: form-data; name=\"\(campo)\"; filename=\"\(nombre)\"\r\n".data(using: .utf8)!)
+        cuerpo.append("Content-Type: \(tipoMime)\r\n\r\n".data(using: .utf8)!)
+        cuerpo.append(datos)
+        cuerpo.append("\r\n--\(limite)--\r\n".data(using: .utf8)!)
+
+        request.httpBody = cuerpo
+
+        return try await ejecutar(request)
+    }
+
     // MARK: - Construcción y ejecución
 
     private func construirRequest(

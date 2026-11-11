@@ -165,6 +165,11 @@ final class HotelAPI {
         try await client.descargar("reservas/\(reservaId)/qr")
     }
 
+    /// Sube una foto del catalogo y devuelve su URL relativa.
+    func subirImagen(datos: Data, nombre: String) async throws -> ImagenSubida {
+        try await client.subirArchivo("imagenes", datos: datos, nombre: nombre)
+    }
+
     /// Pagos pendientes de verificación (recepción).
     func pagosPendientes() async throws -> [Pago] {
         try await client.get("pagos/pendientes")

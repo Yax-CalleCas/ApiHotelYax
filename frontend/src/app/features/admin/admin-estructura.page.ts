@@ -8,6 +8,8 @@ import { CategoriaHabitacion, Piso, Sede } from '../../core/models/api.models';
 import { SolesPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
+import { SelectorImagenComponent } from '../../shared/ui/selector-imagen.component';
+import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
 
 /**
  * Estructura física del hotel: pisos y categorías de habitación.
@@ -18,7 +20,8 @@ import { ModalComponent } from '../../shared/ui/modal.component';
 @Component({
   selector: 'app-admin-estructura',
   standalone: true,
-  imports: [CommonModule, FormsModule, SolesPipe, EmptyStateComponent, ModalComponent],
+  imports: [CommonModule, FormsModule, SolesPipe, EmptyStateComponent, ModalComponent,
+            SelectorImagenComponent, ImagenUrlPipe],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -60,7 +63,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
           @for (s of sedes(); track s.id) {
             <article class="card overflow-hidden">
               @if (s.imagenUrl) {
-                <img [src]="s.imagenUrl" [alt]="s.nombre" class="h-36 w-full object-cover" loading="lazy" />
+                <img [src]="s.imagenUrl | imagenUrl" [alt]="s.nombre" class="h-36 w-full object-cover" loading="lazy" />
               } @else {
                 <div class="flex h-24 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-3xl">🏨</div>
               }
@@ -145,7 +148,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
             @for (c of categorias(); track c.id) {
               <article class="card overflow-hidden">
                 @if (c.imagenUrl) {
-                  <img [src]="c.imagenUrl" [alt]="c.nombre" class="h-32 w-full object-cover" loading="lazy" />
+                  <img [src]="c.imagenUrl | imagenUrl" [alt]="c.nombre" class="h-32 w-full object-cover" loading="lazy" />
                 } @else {
                   <div class="flex h-20 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-2xl">🛏</div>
                 }
@@ -229,15 +232,11 @@ import { ModalComponent } from '../../shared/ui/modal.component';
             <input id="direccionSede" class="field" [(ngModel)]="formSede.direccion" />
           </div>
           <div>
-            <label for="imgSede" class="label">Foto de la sede</label>
-            <input id="imgSede" class="field" [(ngModel)]="formSede.imagenUrl"
-                   placeholder="/img/sedes/piura.jpg" />
-            <p class="hint">Ruta local o URL pública. Se usa en la portada del sitio.</p>
-
-            @if (formSede.imagenUrl) {
-              <img [src]="formSede.imagenUrl" alt="Vista previa"
-                   class="mt-2 h-36 w-full rounded-xl border border-ink-200 object-cover" />
-            }
+            <app-selector-imagen
+              etiqueta="Foto de la sede"
+              [url]="formSede.imagenUrl"
+              (urlChange)="formSede.imagenUrl = $event ?? ''" />
+            <p class="hint">Sube una foto desde tu dispositivo. Se usa en la portada del sitio.</p>
 
             <div class="mt-2 flex flex-wrap gap-1.5">
               @for (foto of fotosSedes; track foto.ruta) {
@@ -320,18 +319,11 @@ import { ModalComponent } from '../../shared/ui/modal.component';
                  [(ngModel)]="formCategoria.metrosCuadrados" />
         </div>
         <div>
-          <label for="imgCat" class="label">Foto de la habitación</label>
-          <input id="imgCat" class="field" [(ngModel)]="formCategoria.imagenUrl"
-                 placeholder="/img/habitaciones/suite.jpg" />
-          <p class="hint">Ruta local o URL. Si la dejas vacía se mostrará un ícono.</p>
-
-          @if (formCategoria.imagenUrl) {
-            <img
-              [src]="formCategoria.imagenUrl"
-              alt="Vista previa"
-              class="mt-2 h-32 w-full rounded-xl border border-ink-200 object-cover"
-            />
-          }
+          <app-selector-imagen
+            etiqueta="Foto de la habitación"
+            [url]="formCategoria.imagenUrl"
+            (urlChange)="formCategoria.imagenUrl = $event ?? ''" />
+          <p class="hint">Sube una foto desde tu dispositivo. Si la dejas vacía se mostrará un ícono.</p>
 
           <div class="mt-2 flex flex-wrap gap-1.5">
             @for (sug of fotosSugeridas; track sug.ruta) {
