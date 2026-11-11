@@ -76,7 +76,7 @@ import { CuentaRegresivaPipe } from '../../shared/pipes/formato.pipes';
                 [class.field-invalid]="invalido('email')"
                 formControlName="email"
                 autocomplete="email"
-                placeholder="admin@hotel.com"
+                placeholder="tucorreo@ejemplo.com"
               />
               @if (invalido('email')) {
                 <p class="hint-error">{{ mensajeError('email') }}</p>
@@ -155,15 +155,6 @@ import { CuentaRegresivaPipe } from '../../shared/pipes/formato.pipes';
               <a routerLink="/auth/registro" class="font-semibold text-brand-700 hover:underline">Regístrate</a>
             </p>
           </form>
-
-          <div class="mt-8 rounded-xl border border-ink-200 bg-ink-50/70 px-3.5 py-3">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-ink-400">Acceso demo</p>
-            <div class="mt-2 space-y-1 text-[11px] text-ink-600">
-              <p><strong>admin&#64;hotel.com</strong> · Hotel2026</p>
-              <p><strong>recepcion&#64;hotel.com</strong> · Hotel2026</p>
-              <p><strong>cliente&#64;hotel.com</strong> · Hotel2026</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>
