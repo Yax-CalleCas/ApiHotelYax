@@ -43,11 +43,11 @@ services:
       - key: FIREBASE_PROJECT_ID
         sync: false
 
-  # Frontend Angular como sitio estatico (sin hibernacion, plan free).
+  # Frontend Angular como sitio estatico.
+  # Nota: los sitios estaticos son gratuitos y NO admiten la clave `plan`.
   - type: web
     name: hotel-pms-web
     runtime: static
-    plan: free
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist/frontend/browser
