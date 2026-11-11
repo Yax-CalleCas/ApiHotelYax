@@ -1,18 +1,34 @@
-cat > .gitignore << 'EOF'
+# Java / Maven
 target/
+!.mvn/wrapper/maven-wrapper.properties
+
+# Node / Angular
 node_modules/
+dist/
+.angular/
+*.tsbuildinfo
+
+# IDE
 .idea/
 *.iml
-.mvn/wrapper/maven-wrapper.jar
+.vscode/
+*.swp
+
+# Sistema
 *.log
 .DS_Store
+Thumbs.db
+
+# iOS / Xcode
 xcuserdata/
 *.xcodeproj
 DerivedData/
 build/
+
+# Secretos (nunca al repositorio)
 .env
-# Secretos de Firebase y Facebook: nunca al repositorio
 GoogleService-Info.plist
 *service-account*.json
 *firebase-adminsdk*.json
-EOF
+*.p8
+*.p12

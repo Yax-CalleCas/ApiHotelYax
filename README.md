@@ -11,25 +11,45 @@ Testcontainers
 
 ## 1. Arranque
 
+### Local
+
 ```bash
 # Base de datos
-createdb hotel
-# o: psql -U postgres -c "CREATE DATABASE hotel;"
+createdb hotelmg
+# o: psql -U postgres -c "CREATE DATABASE hotelmg;"
 
 # Arrancar (Flyway crea el esquema; el seeder carga datos demo)
-export JAVA_HOME=/ruta/al/jdk-25
+export JAVA_HOME=/ruta/al/jdk-25      # o jdk-26
 ./mvnw spring-boot:run
 
 # API en http://localhost:8082
 ```
 
-Variables de entorno:
+### Nube (Render)
+
+El repositorio incluye `Dockerfile` y `render.yaml`. Para desplegar:
+
+1. Render Dashboard → **New → Blueprint** → conecta este repositorio.
+2. Render lee `render.yaml` y crea el servicio web y la base de datos.
+3. Rellena las variables marcadas como secretas en el panel.
+
+| Variable | Obligatoria en nube | Notas |
+|---|---|---|
+| `JDBC_DATABASE_URL` | Sí | `jdbc:postgresql://host:5432/base?sslmode=require` |
+| `DB_USER` / `DB_PASSWORD` | Sí | Las entrega Render |
+| `JWT_SECRET` | Sí | **≥32 caracteres**; se genera automáticamente |
+| `APP_CORS_ORIGINS` | Sí | Dominios permitidos separados por coma |
+| `FIREBASE_CREDENTIALS` | No | Ruta al service account; sin él, modo mock |
+| `FIREBASE_PROJECT_ID` | No | ID del proyecto Firebase |
+| `APP_SEED_ENABLED` | No | `true` para cargar datos demo la primera vez |
+
+### Variables de entorno (local)
 
 | Variable | Defecto | Notas |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/hotel` | |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/hotelmg` | |
 | `SPRING_DATASOURCE_USERNAME` | `postgres` | |
-| `SPRING_DATASOURCE_PASSWORD` | `p12345` | |
+| `SPRING_DATASOURCE_PASSWORD` | `p12345` | Solo desarrollo |
 | `JWT_SECRET` | valor de desarrollo | **≥32 caracteres** |
 | `APP_SEED_ENABLED` | `true` | `false` en producción |
 | `HOTEL_DEPOSITO_PORCENTAJE` | `50` | |
