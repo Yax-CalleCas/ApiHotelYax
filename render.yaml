@@ -43,6 +43,24 @@ services:
       - key: FIREBASE_PROJECT_ID
         sync: false
 
+  # Frontend Angular como sitio estatico (sin hibernacion, plan free).
+  - type: web
+    name: hotel-pms-web
+    runtime: static
+    plan: free
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist/frontend/browser
+    routes:
+      # Rutas de Angular: el servidor debe devolver index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+
 databases:
   - name: hotel-pms-db
     plan: free

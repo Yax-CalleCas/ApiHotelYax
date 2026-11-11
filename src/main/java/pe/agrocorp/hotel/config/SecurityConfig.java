@@ -70,6 +70,8 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
+        // Los origenes se configuran por entorno. "*" no es valido junto a
+        // allowCredentials, asi que se usa allowedOriginPatterns.
         config.setAllowedOriginPatterns(
                 java.util.Arrays.stream(origenesPermitidos.split(","))
                         .map(String::trim)
@@ -79,7 +81,8 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("X-Correlation-Id", "Retry-After"));
-        config.setAllowCredentials(true);
+        // La app usa JWT en el header Authorization, no cookies.
+        config.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
