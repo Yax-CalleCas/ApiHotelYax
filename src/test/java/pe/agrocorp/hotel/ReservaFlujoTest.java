@@ -400,6 +400,35 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("QR de check-in: contiene solo el codigo de la reserva")
+    void qrDeReservaContieneSoloElCodigo() throws Exception {
+        Escenario e = escenario("2028-12-01", "2028-12-03");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-12-01", "2028-12-03"));
+
+        // El PNG debe generarse y decodificarse de vuelta al mismo codigo.
+        byte[] png = pagoQrService.png(reserva.codigo());
+        assertThat(png).isNotEmpty();
+
+        String decodificado = leerQr(png);
+        assertThat(decodificado).isEqualTo(reserva.codigo());
+        // No debe filtrar datos del huesped ni del folio.
+        assertThat(decodificado).doesNotContain("@", "S/", "DNI");
+    }
+
+    /** Decodifica un PNG con ZXing para comprobar que el QR es legible. */
+    private String leerQr(byte[] png) throws Exception {
+        var imagen = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        var bitmap = new com.google.zxing.client.j2se.BufferedImageLuminanceSource(imagen);
+        var binario = new com.google.zxing.common.HybridBinarizer(bitmap);
+        var resultado = new com.google.zxing.MultiFormatReader()
+                .decode(new com.google.zxing.BinaryBitmap(binario),
+                        java.util.Map.of());
+        return resultado.getText();
+    }
+
+    @Test
     @DisplayName("Sobreventa: no hay disponibilidad si la habitacion esta reservada")
     void disponibilidadReflejaReservas() throws Exception {
         Escenario e = escenario("2028-01-10", "2028-01-12");

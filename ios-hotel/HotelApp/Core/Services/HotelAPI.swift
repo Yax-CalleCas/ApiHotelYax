@@ -160,6 +160,11 @@ final class HotelAPI {
         try await client.get("reservas/\(reservaId)/pago/qr")
     }
 
+    /// PNG del QR de la reserva, para ensenarlo en recepcion al hacer check-in.
+    func qrReserva(reservaId: Int) async throws -> Data {
+        try await client.descargar("reservas/\(reservaId)/qr")
+    }
+
     /// Pagos pendientes de verificación (recepción).
     func pagosPendientes() async throws -> [Pago] {
         try await client.get("pagos/pendientes")

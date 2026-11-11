@@ -190,6 +190,8 @@ struct DetalleReservaView: View {
     @State private var pagando = false
     @State private var generandoQr = false
     @State private var qr: PagoQr?
+    @State private var escaneandoPago = false
+    @State private var imagenReserva: UIImage?
     @State private var cancelando = false
     @State private var error: String?
     @State private var mensajeExito: String?
@@ -224,6 +226,12 @@ struct DetalleReservaView: View {
                         bloqueDeposito(reserva, folio: folio)
                     }
 
+                    // Con la reserva confirmada el huesped ya puede mostrar su
+                    // QR en recepcion para el check-in.
+                    if sesion.esCliente && (reserva.estaConfirmada || reserva.enCurso) {
+                        qrCheckIn(reserva)
+                    }
+
                     avisos
 
                     if reserva.sePuedeCancelar && sesion.esCliente {
@@ -249,6 +257,9 @@ struct DetalleReservaView: View {
         .onChange(of: escena) { _, nueva in
             guard nueva == .active else { return }
             Task { await cargar() }
+        }
+        .sheet(isPresented: $escaneandoPago) {
+            EscanerQrView(modo: .pagoCliente)
         }
     }
 
@@ -492,6 +503,22 @@ struct DetalleReservaView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
                             }
                             .buttonStyle(.plain)
+
+                            Button {
+                                escaneandoPago = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "qrcode.viewfinder")
+                                    Text("Escanear con la cámara")
+                                }
+                                .font(.system(size: 12, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(Tema.azul.opacity(0.10))
+                                .foregroundStyle(Tema.azul)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -543,6 +570,47 @@ struct DetalleReservaView: View {
     private func abrirPasarela(_ qr: PagoQr) {
         guard let url = URL(string: qr.url) else { return }
         UIApplication.shared.open(url)
+    }
+
+    /// QR de la reserva para el check-in en recepcion.
+    private func qrCheckIn(_ r: Reserva) -> some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tu código de check-in")
+                    .font(.system(size: 13, weight: .semibold))
+
+                Text("Muéstralo en recepción al llegar.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Tema.textoSecundario)
+
+                if let imagen = imagenReserva {
+                    Image(uiImage: imagen)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 170, height: 170)
+                        .background(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .frame(maxWidth: .infinity)
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
+                }
+
+                Text(r.codigo)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(Tema.textoSecundario)
+            }
+        }
+        .task(id: r.id) {
+            // Se pide una sola vez por reserva: el QR no cambia.
+            if imagenReserva == nil {
+                imagenReserva = (try? await HotelAPI.shared.qrReserva(reservaId: r.id))
+                    .flatMap { UIImage(data: $0) }
+            }
+        }
     }
 
     private func fila(_ etiqueta: String, _ valor: String) -> some View {

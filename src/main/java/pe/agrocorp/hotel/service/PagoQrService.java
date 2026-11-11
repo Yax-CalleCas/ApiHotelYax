@@ -237,6 +237,11 @@ public class PagoQrService {
 
     /** PNG del QR en base64, listo para pintarlo en la app sin otra peticion. */
     public String pngBase64(String contenido) {
+        return Base64.getEncoder().encodeToString(png(contenido));
+    }
+
+    /** PNG del QR en bytes, para servirlo como imagen. */
+    public byte[] png(String contenido) {
         try {
             BitMatrix matriz = new QRCodeWriter().encode(contenido, BarcodeFormat.QR_CODE,
                     480, 480, Map.of(
@@ -247,7 +252,7 @@ public class PagoQrService {
             BufferedImage imagen = MatrixToImageWriter.toBufferedImage(matriz);
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
             ImageIO.write(imagen, "PNG", salida);
-            return Base64.getEncoder().encodeToString(salida.toByteArray());
+            return salida.toByteArray();
         } catch (Exception ex) {
             throw new IllegalStateException("No se pudo generar la imagen del QR", ex);
         }

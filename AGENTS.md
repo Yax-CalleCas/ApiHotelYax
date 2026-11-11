@@ -79,6 +79,16 @@ Detalle en `docs/FLUJO-PAGO.md`.
 - `GET /api/reservas/{id}/pago/qr` valida propiedad vía `reservaService.obtener()`.
 - UI: QR en Angular y en iOS, con "Abrir pasarela" y recarga al volver de Safari.
 
+**Escáner AVFoundation** (`EscanerQR.swift`, `EscanerQrView.swift`,
+`CheckInQrView.swift`):
+
+- `UIViewControllerRepresentable` sobre `AVCaptureSession` + metadatos: nativo.
+- Dos modos: pago (cliente) y check-in (recepción).
+- `GET /api/reservas/{id}/qr` devuelve un PNG con solo el código de reserva.
+- `NSCameraUsageDescription` en `Info.plist`; `AVFoundation.framework` en
+  `project.yml`.
+- Verificado: PNG 480×480 que decodifica a `RES-2026-00001`; sin sesión, 401.
+
 Verificado en ejecución real (backend + PostgreSQL, sin mocks): página sin
 sesión 200, confirmación 200, reserva `CONFIRMADA`, `expiraEn: null`, saldo
 672−336=336, token manipulado 400, idempotente (no duplica el cobro).
@@ -100,9 +110,22 @@ export JAVA_HOME="C:/Program Files/Java/jdk-26"
 
 ### Siguiente avance
 
-Escáner de QR con **AVFoundation** en la app iOS (leer el QR de pago y el de
-check-in). Es el tema de cámara nativa del curso y lo que falta para cerrar
-la demo en el iPhone.
+**Compilar y probar en la VM macOS.** Todo el código está listo; falta la
+verificación con Xcode.
+
+Pasos allí:
+
+1. `cd ios-hotel && xcodegen generate` (el `project.yml` ya incluye
+   `AVFoundation.framework`).
+2. Compilar en el simulador y en un iPhone real (la cámara NO funciona en el
+   simulador; el escáner exige dispositivo físico).
+3. Probar: reservar → pagar con QR → "Escanear con la cámara" → abrir
+   pasarela → confirmar → reserva confirmada → "Tu código de check-in".
+4. Probar en recepción: "Check-in QR" → escanear el QR del huésped → folio.
+
+Si algo no compila, lo más probable está en `EscanerQR.swift` o
+`EscanerQrView.swift`: son los únicos archivos que no he podido verificar con
+un compilador de Swift.
 
 ### Despliegue en Render (verificado 2026-11-11)
 

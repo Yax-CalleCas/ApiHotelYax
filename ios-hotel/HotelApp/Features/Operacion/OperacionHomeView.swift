@@ -151,6 +151,13 @@ struct OperacionHomeView: View {
                             atajo("Nuevo huésped", "person.badge.plus", Tema.exito)
                         }
                         .buttonStyle(.plain)
+
+                        NavigationLink {
+                            CheckInQrView()
+                        } label: {
+                            atajo("Check-in QR", "qrcode.viewfinder", Tema.azulOscuro)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     NavigationLink {

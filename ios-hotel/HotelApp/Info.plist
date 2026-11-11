@@ -46,6 +46,9 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID protege el acceso a tu cuenta.</string>
 
+	<key>NSCameraUsageDescription</key>
+	<string>La cámara se usa para escanear el código QR del depósito y el de la reserva al hacer el check-in.</string>
+
 	<!-- ================= FACEBOOK LOGIN =================
 	     Reemplaza PON_AQUI_* con los valores de tu app en
 	     developers.facebook.com > Configuracion > Basica:

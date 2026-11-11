@@ -234,6 +234,46 @@ Probado contra el backend levantado, no solo en pruebas unitarias:
 | Token con un carácter añadido | `400` |
 | Pedir QR sin sesión | `401` |
 
+### 5.7 Escáner de QR en iOS (AVFoundation)
+
+`EscanerQR` es un `UIViewControllerRepresentable` sobre `AVCaptureSession` +
+`AVCaptureMetadataOutput`. Nativo, sin dependencias y sin red.
+
+Dos usos, un solo componente:
+
+| Modo | Quién | Qué hace |
+|---|---|---|
+| `pagoCliente` | Cliente | Lee el QR de la pasarela y lo abre |
+| `checkIn` | Recepción | Lee el QR de la reserva y abre el folio |
+
+Detalles de implementación:
+
+- `startRunning()` va en **cola de fondo**: bloquea y congelaría la UI.
+- `metadataObjectTypes = [.qr]` reduce trabajo y falsos positivos.
+- **Un solo disparo** por código (`yaDetectado`): el escáner entrega
+  metadatos muchas veces por segundo.
+- Feedback háptico + vibración: en un mostrador no siempre se mira la pantalla.
+- Si el QR no corresponde, se recrea el controlador (`.id(generacion)`) para
+  que la cámara vuelva a aceptar lecturas. Sin eso, un error la dejaba
+  bloqueada.
+- Permiso denegado → pantalla con botón a Ajustes (nunca un fallo silencioso).
+
+**QR de la reserva** (`GET /api/reservas/{id}/qr`): devuelve un PNG con solo
+el código `RES-2026-00001`. Sin datos del huésped, sin folio, sin monto.
+Requiere sesión y valida la propiedad de la reserva.
+
+`Info.plist` necesitó `NSCameraUsageDescription`; `project.yml`, el framework
+`AVFoundation`.
+
+### 5.8 Verificado
+
+| Comprobación | Resultado |
+|---|---|
+| `GET /reservas/{id}/qr` con sesión | `200`, PNG 480×480 |
+| Contenido decodificado con ZXing | `RES-2026-00001` |
+| Sin sesión | `401` |
+| Prueba automatizada que decodifica el PNG | ✅ |
+
 ---
 
 ## 6. Cómo se conecta una pasarela real (fase 3)
@@ -279,10 +319,10 @@ Advertencias específicas de este proyecto:
 |---|---|---|
 | Compilación backend | `./mvnw compile` | ✅ |
 | Compilación frontend | `ng build` | ✅ |
-| Reglas de negocio (integración) | JUnit + PostgreSQL 18 | ✅ **33/33** |
+| Reglas de negocio (integración) | JUnit + PostgreSQL 18 | ✅ **34/34** |
 
 ```
-Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 34, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -326,3 +366,4 @@ Pruebas del QR:
 | `pagoConQrConfirmaLaReserva` | Flujo completo de punta a punta |
 | `qrManipuladoNoConfirma` | Un intento fallido no cambia la reserva |
 | `qrDeshabilitado` | El interruptor de producción funciona |
+| `qrDeReservaContieneSoloElCodigo` | El QR de check-in no filtra datos |

@@ -101,6 +101,27 @@ actor APIClient {
         try await ejecutarSinCuerpo(request)
     }
 
+    /// Descarga binaria (por ejemplo el PNG de un QR).
+    func descargar(_ path: String) async throws -> Data {
+        let request = try await construirRequest(method: "GET", path: path)
+        let (datos, respuesta) = try await URLSession.shared.data(for: request)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw APIError.transporte("Respuesta inválida del servidor")
+        }
+
+        if http.statusCode >= 400 {
+            // El backend responde JSON tambien en los errores: se decodifica
+            // para mostrar el mensaje real en lugar de un código suelto.
+            if let error = try? decoder.decode(APIError.self, from: datos) {
+                throw error
+            }
+            throw APIError.transporte("Error \(http.statusCode) al descargar la imagen")
+        }
+
+        return datos
+    }
+
     // MARK: - Construcción y ejecución
 
     private func construirRequest(

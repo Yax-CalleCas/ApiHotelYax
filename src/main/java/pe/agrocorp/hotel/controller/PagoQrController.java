@@ -8,7 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pe.agrocorp.hotel.dto.PagoQrDtos.*;
+import pe.agrocorp.hotel.dto.ReservaDtos.ReservaDto;
 import pe.agrocorp.hotel.service.PagoQrService;
+import pe.agrocorp.hotel.service.ReservaService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,7 +28,7 @@ import java.math.RoundingMode;
 public class PagoQrController {
 
     private final PagoQrService pagoQrService;
-    private final pe.agrocorp.hotel.service.ReservaService reservaService;
+    private final ReservaService reservaService;
 
     /**
      * Genera el QR del deposito de una reserva.
@@ -44,8 +46,22 @@ public class PagoQrController {
         return ResponseEntity.ok(pagoQrService.generarParaReserva(reservaId, base));
     }
 
-    /** Pagina que ve el cliente al escanear el QR. */
-    @GetMapping(value = "/pago/qr/{token}", produces = MediaType.TEXT_HTML_VALUE)
+    /** PNG del QR de una reserva, para el check-in en recepcion. */
+    @GetMapping(value = "/api/reservas/{reservaId}/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> qrDeReservaCheckIn(@PathVariable Long reservaId) {
+        ReservaDto reserva = reservaService.obtener(reservaId);
+
+        // El QR contiene solo el codigo publico de la reserva
+        // (RES-2026-00001): no expone datos del huesped ni el folio.
+        byte[] png = pagoQrService.png(reserva.codigo());
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(png);
+    }
+
+    /** Pagina que ve el cliente al escanear el QR. */    @GetMapping(value = "/pago/qr/{token}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> pagina(@PathVariable String token) {
         try {
             ResumenQrDto resumen = pagoQrService.resumen(token);

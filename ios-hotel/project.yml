@@ -45,6 +45,7 @@ targets:
     dependencies:
       - sdk: CoreData.framework
       - sdk: Security.framework
+      - sdk: AVFoundation.framework
       - sdk: LocalAuthentication.framework
       - sdk: UserNotifications.framework
       - package: Firebase
