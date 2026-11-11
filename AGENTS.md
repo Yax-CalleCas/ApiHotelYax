@@ -104,6 +104,26 @@ Escáner de QR con **AVFoundation** en la app iOS (leer el QR de pago y el de
 check-in). Es el tema de cámara nativa del curso y lo que falta para cerrar
 la demo en el iPhone.
 
+### Despliegue en Render (estado 2026-11-11)
+
+Commit `a94aeb1` desplegado y verificado en producción:
+
+- `depositoPagado` / `pagoEnRevision` ya llegan en `/api/reservas/mias`.
+- La regla del depósito exacto está activa: pagar S/ 1 devuelve
+  `400 DEPOSITO_MONTO_INCORRECTO` con el monto exigido en el mensaje.
+
+**Pendiente:** el QR devuelve `501 PAGO_QR_DESHABILITADO` porque Render **no
+aplica cambios de `envVars` del `render.yaml` con un simple push**. Hay que
+entrar al dashboard y hacer **Blueprint Sync** (o crear las variables a mano):
+
+| Variable | Valor |
+|---|---|
+| `PAGO_QR_HABILITADO` | `true` |
+| `PAGO_QR_SECRETO` | generar uno (32+ chars, solo en el panel) |
+
+Sin esas dos variables el sistema queda en el default seguro (QR apagado),
+que es justo lo que se quiere fuera de la demo.
+
 ### Entorno macOS (en pausa)
 
 | Componente | Estado |
