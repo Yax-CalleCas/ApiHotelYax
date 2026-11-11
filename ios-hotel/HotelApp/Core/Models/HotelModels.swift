@@ -563,7 +563,8 @@ struct ImagenSubida: Decodable, Sendable {
     let yaExistia: Bool
 }
 
-/// QR del deposito generado por el backend (pasarela simulada).struct PagoQr: Decodable, Sendable {
+/// QR del deposito generado por el backend (pasarela simulada).
+struct PagoQr: Decodable, Sendable {
     let pagoId: Int
     let monto: Decimal
     let estado: String
