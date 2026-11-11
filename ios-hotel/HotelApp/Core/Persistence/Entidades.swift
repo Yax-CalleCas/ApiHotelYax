@@ -19,8 +19,18 @@ public final class ReservaEntity: NSManagedObject {
     @NSManaged public var checkOut: Date?
     @NSManaged public var montoTotal: NSDecimalNumber
     @NSManaged public var deposito: NSDecimalNumber?
+    // NSNumber? y no Bool: al ser atributos nuevos pueden venir a nil en las
+    // filas antiguas, y leer un Bool no opcional desde Core Data con nil
+    // puede provocar un crash.
+    @NSManaged public var depositoPagado: NSNumber?
+    @NSManaged public var pagoEnRevision: NSNumber?
     @NSManaged public var detalleJson: Data?
     @NSManaged public var actualizadoEn: Date?
+
+    /// `true` solo si el backend confirmo el deposito.
+    var tieneDepositoPagado: Bool { depositoPagado?.boolValue ?? false }
+    /// `true` si hay un pago esperando validacion.
+    var tienePagoEnRevision: Bool { pagoEnRevision?.boolValue ?? false }
 
     static func upsert(id: Int, en contexto: NSManagedObjectContext) -> ReservaEntity {
         let solicitud = ReservaEntity.fetchRequest()
@@ -44,7 +54,9 @@ public final class ReservaEntity: NSManagedObject {
             checkIn: FechaAPI.soloFecha(checkIn ?? Date()),
             checkOut: FechaAPI.soloFecha(checkOut ?? Date()),
             montoTotal: montoTotal.decimalValue,
-            huespedTelefono: huespedTelefono)
+            huespedTelefono: huespedTelefono,
+            depositoPagado: tieneDepositoPagado,
+            pagoEnRevision: tienePagoEnRevision)
     }
 }
 
@@ -89,6 +101,12 @@ enum ModeloProgramatico {
                                 ("checkOut", .dateAttributeType, true),
                                 ("montoTotal", .decimalAttributeType, false),
                                 ("deposito", .decimalAttributeType, true),
+                                // Opcionales a proposito: al ser atributos
+                                // nuevos, la migracion ligera los infiere y
+                                // las filas antiguas quedan en nil (= false
+                                // al leerlos como Bool).
+                                ("depositoPagado", .booleanAttributeType, true),
+                                ("pagoEnRevision", .booleanAttributeType, true),
                                 ("detalleJson", .binaryDataAttributeType, true),
                                 ("actualizadoEn", .dateAttributeType, true)
                               ])

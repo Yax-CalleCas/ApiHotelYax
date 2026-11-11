@@ -33,6 +33,9 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
     @Autowired private EstadiaService estadiaService;
     @Autowired private FolioService folioService;
     @Autowired private InventarioService inventarioService;
+    @Autowired private pe.agrocorp.hotel.service.PagoQrService pagoQrService;
+    @Autowired private pe.agrocorp.hotel.service.PagoQrTokens pagoQrTokens;
+    @Autowired private pe.agrocorp.hotel.config.PagoQrProperties propsQr;
     @Autowired private SedeRepository sedeRepository;
     @Autowired private CategoriaHabitacionRepository categoriaRepository;
     @Autowired private HabitacionRepository habitacionRepository;
@@ -170,6 +173,233 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("Deposito: un monto distinto al 50 % se rechaza")
+    void depositoDebeSerElMontoExacto() throws Exception {
+        Escenario e = escenario("2028-02-01", "2028-02-03");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-02-01", "2028-02-03"));
+        // Total 400, deposito 200: pagar 1 sol no puede confirmar la reserva.
+        assertThat(reserva.depositoRequerido()).isEqualByComparingTo("200.00");
+
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        new BigDecimal("1.00"), "simbolico-" + System.nanoTime(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("DEPOSITO_MONTO_INCORRECTO");
+    }
+
+    @Test
+    @DisplayName("Deposito: no se admiten dos cobros abiertos a la vez")
+    void depositoNoSeDuplica() throws Exception {
+        Escenario e = escenario("2028-04-01", "2028-04-03");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-04-01", "2028-04-03"));
+
+        folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "dup-1-" + System.nanoTime(), null));
+
+        // El cliente pulsa "pagar" otra vez: mismo monto, clave distinta.
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "dup-2-" + System.nanoTime(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("PAGO_EN_REVISION");
+    }
+
+    @Test
+    @DisplayName("Deposito aprobado no se puede volver a cobrar")
+    void depositoYaPagadoNoSeRepite() throws Exception {
+        Escenario e = escenario("2028-05-01", "2028-05-03");
+
+        ReservaDto reserva = reservaConDepositoPagado(e, "2028-05-01", "2028-05-03");
+
+        autenticarCliente(e);
+
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "otro-dep-" + System.nanoTime(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("DEPOSITO_YA_PAGADO");
+    }
+
+    @Test
+    @DisplayName("Reserva cancelada no admite pagos nuevos")
+    void reservaCanceladaNoAdmitePagos() throws Exception {
+        Escenario e = escenario("2028-06-01", "2028-06-02");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-06-01", "2028-06-02"));
+        reservaService.cancelar(reserva.id(), new CancelarReservaRequest("Prueba"));
+
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "cancel-" + System.nanoTime(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("RESERVA_CANCELADA");
+    }
+
+    @Test
+    @DisplayName("Job de expiracion: no libera una reserva con pago en revision")
+    void expiracionRespetaPagoEnRevision() throws Exception {
+        Escenario e = escenario("2028-07-01", "2028-07-02");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-07-01", "2028-07-02"));
+
+        folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "rev-" + System.nanoTime(), null));
+
+        // Se fuerza el vencimiento del plazo original.
+        Reserva entidad = reservaRepository.findById(reserva.id()).orElseThrow();
+        entidad.setExpiraEn(java.time.OffsetDateTime.now().minusMinutes(5));
+        reservaRepository.saveAndFlush(entidad);
+
+        reservaService.expirarPendientes();
+
+        Reserva recargada = reservaRepository.findById(reserva.id()).orElseThrow();
+        assertThat(recargada.getEstado()).isEqualTo(EstadoReserva.PENDIENTE);
+        // Las lineas se comprueban dentro de la consulta: fuera de sesion la
+        // coleccion es lazy y no puede inicializarse.
+        assertThat(reservaRepository.findByIdCompleta(reserva.id()).orElseThrow().getLineas())
+                .isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("Listado del cliente: refleja deposito pagado y pago en revision")
+    void resumenDelClienteReflejaElDeposito() throws Exception {
+        Escenario e = escenario("2028-08-01", "2028-08-03");
+
+        // 1) Recien creada: ni pagada ni en revision.
+        autenticarCliente(e);
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-08-01", "2028-08-03"));
+
+        ReservaResumenDto inicial = reservaService.misReservas().stream()
+                .filter(r -> r.id().equals(reserva.id()))
+                .findFirst().orElseThrow();
+
+        assertThat(inicial.depositoPagado()).isFalse();
+        assertThat(inicial.pagoEnRevision()).isFalse();
+
+        // 2) Pago registrado: aparece en revision, aun no pagado.
+        folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("DEPOSITO", "TARJETA",
+                        reserva.depositoRequerido(), "resumen-" + System.nanoTime(), null));
+
+        ReservaResumenDto enRevision = reservaService.misReservas().stream()
+                .filter(r -> r.id().equals(reserva.id()))
+                .findFirst().orElseThrow();
+
+        assertThat(enRevision.pagoEnRevision()).isTrue();
+        assertThat(enRevision.depositoPagado()).isFalse();
+
+        // 3) Aprobado: pagado y fuera de revision.
+        autenticarRecepcionista(e);
+        Long pagoId = folioService.construirFolioPorReserva(reserva.id()).pagos().stream()
+                .filter(p -> "DEPOSITO".equals(p.tipo()))
+                .findFirst().orElseThrow().id();
+        folioService.aprobarPago(pagoId, null);
+
+        autenticarCliente(e);
+        ReservaResumenDto pagada = reservaService.misReservas().stream()
+                .filter(r -> r.id().equals(reserva.id()))
+                .findFirst().orElseThrow();
+
+        assertThat(pagada.depositoPagado()).isTrue();
+        assertThat(pagada.pagoEnRevision()).isFalse();
+        assertThat(pagada.estado()).isEqualTo(EstadoReserva.CONFIRMADA);
+    }
+
+    @Test
+    @DisplayName("QR: generar, confirmar y la reserva queda CONFIRMADA")
+    void pagoConQrConfirmaLaReserva() throws Exception {
+        Escenario e = escenario("2028-09-01", "2028-09-03");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-09-01", "2028-09-03"));
+
+        // 1) El cliente pide el QR: se crea el pago por el monto exacto.
+        var qr = pagoQrService.generarParaReserva(reserva.id(), "http://localhost:8082");
+
+        assertThat(qr.monto()).isEqualByComparingTo(reserva.depositoRequerido());
+        assertThat(qr.estado()).isEqualTo(Pago.PENDIENTE);
+        assertThat(qr.imagenBase64()).isNotBlank();
+        assertThat(qr.url()).contains("/pago/qr/");
+
+        // 2) Pedirlo dos veces no crea un segundo cobro.
+        var qr2 = pagoQrService.generarParaReserva(reserva.id(), "http://localhost:8082");
+        assertThat(qr2.pagoId()).isEqualTo(qr.pagoId());
+
+        // 3) La pagina del QR esta disponible y es confirmable.
+        String token = qr.url().substring(qr.url().indexOf("/pago/qr/") + "/pago/qr/".length());
+        var resumen = pagoQrService.resumen(token);
+        assertThat(resumen.confirmable()).isTrue();
+        assertThat(resumen.reservaCodigo()).isEqualTo(reserva.codigo());
+
+        // 4) Confirmacion: la hace el SERVIDOR, no el cliente.
+        var confirmado = pagoQrService.confirmar(token);
+        assertThat(confirmado.estado()).isEqualTo(Pago.COMPLETADO);
+        assertThat(confirmado.confirmable()).isFalse();
+
+        // 5) Efectos en el negocio.
+        assertThat(reservaService.obtener(reserva.id()).estado())
+                .isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(folioService.tieneDepositoPagado(reserva.id())).isTrue();
+
+        // 6) Idempotente: confirmar dos veces no cambia nada.
+        var otraVez = pagoQrService.confirmar(token);
+        assertThat(otraVez.estado()).isEqualTo(Pago.COMPLETADO);
+        assertThat(folioService.totalPagado(reserva.id()))
+                .isEqualByComparingTo(reserva.depositoRequerido());
+    }
+
+    @Test
+    @DisplayName("QR: un enlace manipulado no confirma nada")
+    void qrManipuladoNoConfirma() throws Exception {
+        Escenario e = escenario("2028-10-01", "2028-10-02");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-10-01", "2028-10-02"));
+        var qr = pagoQrService.generarParaReserva(reserva.id(), "http://localhost:8082");
+
+        String token = qr.url().substring(qr.url().indexOf("/pago/qr/") + "/pago/qr/".length());
+
+        assertThatThrownBy(() -> pagoQrService.confirmar(token + "x"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("QR_INVALIDO");
+
+        // La reserva sigue pendiente: el intento no tuvo efecto.
+        assertThat(reservaService.obtener(reserva.id()).estado())
+                .isEqualTo(EstadoReserva.PENDIENTE);
+    }
+
+    @Test
+    @DisplayName("QR: deshabilitado por configuracion no genera pagos")
+    void qrDeshabilitado() throws Exception {
+        Escenario e = escenario("2028-11-01", "2028-11-02");
+        autenticarCliente(e);
+
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-11-01", "2028-11-02"));
+
+        // Se apaga el interruptor como en produccion.
+        var props = propsQr;
+        boolean anterior = props.isHabilitado();
+        props.setHabilitado(false);
+
+        try {
+            assertThatThrownBy(() -> pagoQrService.generarParaReserva(
+                    reserva.id(), "http://localhost:8082"))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("motivo").isEqualTo("PAGO_QR_DESHABILITADO");
+        } finally {
+            props.setHabilitado(anterior);
+        }
+    }
+
+    @Test
     @DisplayName("Sobreventa: no hay disponibilidad si la habitacion esta reservada")
     void disponibilidadReflejaReservas() throws Exception {
         Escenario e = escenario("2028-01-10", "2028-01-12");
@@ -233,11 +463,28 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
                              Usuario cliente, Usuario recepcionista) {
     }
 
+    /**
+     * Secuencial unico para los datos de prueba.
+     *
+     * `System.nanoTime()` no garantiza unicidad entre llamadas muy cercanas y
+     * `substring(9)` puede desbordar si el valor tiene menos de 10 digitos;
+     * eso producia claves duplicadas en `sedes.codigo`. Un contador atomico
+     * mas el nanoTime si es estable dentro de una misma JVM.
+     */
+    private static final java.util.concurrent.atomic.AtomicLong SECUENCIA =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    private static String sufijoUnico() {
+        return System.nanoTime() + "" + SECUENCIA.incrementAndGet();
+    }
+
     private Escenario escenario(String desde, String hasta) {
-        String sufijo = String.valueOf(System.nanoTime());
+        String sufijo = sufijoUnico();
+        // Codigo corto y estable: ultimos 6 digitos del sufijo.
+        String corto = sufijo.length() > 6 ? sufijo.substring(sufijo.length() - 6) : sufijo;
 
         Sede sede = sedeRepository.save(Sede.builder()
-                .nombre("Sede Flujo " + sufijo).codigo("F" + sufijo.substring(9)).build());
+                .nombre("Sede Flujo " + sufijo).codigo("F" + corto).build());
 
         Piso piso = new Piso();
         piso.setSede(sede);
@@ -252,7 +499,7 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
 
         Habitacion habitacion = habitacionRepository.save(Habitacion.builder()
                 .sede(sede).piso(piso).categoria(categoria)
-                .numero("F" + sufijo.substring(9))
+                .numero("H" + corto)
                 .estado(EstadoHabitacion.DISPONIBLE).build());
 
         // Tarifa para el rango de prueba: 200 por noche.
@@ -280,7 +527,7 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
 
         Huesped huesped = huespedRepository.save(Huesped.builder()
                 .usuario(cliente)
-                .tipoDocumento("DNI").numeroDocumento("8" + sufijo.substring(1, 9))
+                .tipoDocumento("DNI").numeroDocumento("8" + corto)
                 .nombres("Cliente").apellidos("Flujo").build());
 
         return new Escenario(sede, categoria, habitacion, huesped, cliente, recepcionista);

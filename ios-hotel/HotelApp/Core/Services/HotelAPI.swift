@@ -154,6 +154,12 @@ final class HotelAPI {
         try await client.post("reservas/\(reservaId)/pagos", body: request)
     }
 
+    /// QR del deposito (pasarela simulada). Idempotente: reutiliza el pago
+    /// pendiente si ya existe, no crea un segundo cobro.
+    func qrDeposito(reservaId: Int) async throws -> PagoQr {
+        try await client.get("reservas/\(reservaId)/pago/qr")
+    }
+
     /// Pagos pendientes de verificación (recepción).
     func pagosPendientes() async throws -> [Pago] {
         try await client.get("pagos/pendientes")

@@ -55,3 +55,10 @@ app:
     project-id: ${FIREBASE_PROJECT_ID:}
   cors:
     origins: ${APP_CORS_ORIGINS:}
+  # Pasarela de pago simulada (sin dinero real).
+  # Este perfil es el que usa Render, por eso se declara aqui y no solo en
+  # application-prod.yaml: sin esto heredaria el `true` de application.yaml
+  # y cualquier despliegue tendria el cobro simulado habilitado.
+  pago-qr:
+    habilitado: ${PAGO_QR_HABILITADO:false}
+    secreto: ${PAGO_QR_SECRETO:}

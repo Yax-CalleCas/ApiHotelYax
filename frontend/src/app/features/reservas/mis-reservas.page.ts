@@ -64,10 +64,16 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
                 </p>
 
                 <div class="flex gap-2">
-                  @if (r.estado === 'PENDIENTE' || r.estado === 'CONFIRMADA') {
-                    <a [routerLink]="['/reservas', r.id]" class="btn-primary btn-sm">
-                      {{ r.estado === 'PENDIENTE' ? 'Pagar depósito' : 'Ver detalle' }}
-                    </a>
+                  @if (r.estado === 'PENDIENTE') {
+                    @if (r.pagoEnRevision) {
+                      <a [routerLink]="['/reservas', r.id]" class="btn-secondary btn-sm">
+                        Pago en revisión
+                      </a>
+                    } @else {
+                      <a [routerLink]="['/reservas', r.id]" class="btn-primary btn-sm">
+                        Pagar depósito
+                      </a>
+                    }
                   } @else {
                     <a [routerLink]="['/reservas', r.id]" class="btn-secondary btn-sm">Ver detalle</a>
                   }

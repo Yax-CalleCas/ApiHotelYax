@@ -53,6 +53,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/sedes/**", "/api/categorias/**", "/api/disponibilidad/**").permitAll()
 
+                        // Pasarela de pago simulada: el QR se abre escaneandolo
+                        // con la camara, sin sesion. La seguridad la da el token
+                        // firmado (HMAC + caducidad + un solo uso), no el login.
+                        .requestMatchers(HttpMethod.GET, "/pago/qr/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/pago/qr/**").permitAll()
+
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

@@ -115,17 +115,22 @@ final class ReservaStore {
 
     /// Registra el depósito (50 %).
     ///
-    /// La `idempotencyKey` se deriva del id de la reserva y del tipo de pago:
-    /// reintentar el mismo cobro no duplica el pago en el backend.
+    /// La `idempotencyKey` incluye el número de intento, calculado a partir de
+    /// los pagos ya registrados en el servidor: un doble toque no crea dos
+    /// cobros, pero tras un rechazo (o al reabrir la app) el cliente sí puede
+    /// reintentar. Con una clave fija el backend devolvía el pago RECHAZADO
+    /// anterior y la app mostraba "registrado" sin que ocurriera nada.
     /// El pago queda en `PENDIENTE` hasta que recepción lo apruebe.
     func pagarDeposito(reserva: Reserva, metodo: String) async throws -> Pago {
+        let intento = await intentoDePago(reservaId: reserva.id, tipo: "DEPOSITO")
+
         let pago = try await api.registrarPago(
             reservaId: reserva.id,
             request: CrearPagoRequest(
                 tipo: "DEPOSITO",
                 metodo: metodo,
                 monto: reserva.depositoRequerido,
-                idempotencyKey: "ios-dep-\(reserva.id)",
+                idempotencyKey: "ios-dep-\(reserva.id)-\(intento)",
                 codigoOperacion: nil))
 
         await cargar()
@@ -133,22 +138,36 @@ final class ReservaStore {
     }
 
     /// Paga el saldo restante (recepción, en efectivo/tarjeta).
+    ///
+    /// El monto es el saldo pendiente exacto que calcula el backend; si hay
+    /// pagos en revisión se descuentan para no cobrar dos veces.
     func pagarSaldo(reserva: Reserva, folio: Folio, metodo: String = "EFECTIVO") async throws -> Pago {
+        let intento = await intentoDePago(reservaId: reserva.id, tipo: "SALDO")
+
         let pago = try await api.registrarPago(
             reservaId: reserva.id,
             request: CrearPagoRequest(
                 tipo: "SALDO",
                 metodo: metodo,
                 monto: folio.saldo,
-                idempotencyKey: "ios-saldo-\(reserva.id)-\(folio.saldo)",
+                idempotencyKey: "ios-saldo-\(reserva.id)-\(intento)",
                 codigoOperacion: nil))
 
         await cargar()
         return pago
     }
 
-    // MARK: - Limpieza local
+    /// Siguiente número de intento para un tipo de pago, leído del servidor.
+    private func intentoDePago(reservaId: Int, tipo: String) async -> Int {
+        let existentes = (try? await api.folio(reservaId: reservaId))?
+            .pagos
+            .filter { $0.tipo == tipo }
+            .count ?? 0
+        return existentes + 1
+    }
 
+    // MARK: - Limpieza local
+    
     func limpiarCache() {
         reservas = []
         desdeCache = false

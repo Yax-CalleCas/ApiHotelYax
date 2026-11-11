@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +9,7 @@ import {
   ApiError,
   Folio,
   MetodoPago,
+  PagoQr,
   Reserva,
   TipoPago,
 } from '../../core/models/api.models';
@@ -84,10 +85,16 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
               <div class="flex items-stretch gap-2 border-b border-warn-200 bg-warn-50/70 px-6 py-3">
                 <span class="text-warn-700">⏳</span>
                 <p class="text-[12px] leading-relaxed text-warn-800">
-                  Esta reserva expira si no pagas el depósito de
-                  <strong>{{ r.depositoRequerido | soles }}</strong>.
-                  @if (r.expiraEn) {
-                    Tiempo restante: <strong class="tabular-nums">{{ segundosRestantes() | cuentaRegresiva }}</strong>
+                  @if (pagoEnRevision()) {
+                    Registramos tu depósito de
+                    <strong>{{ pagoEnRevision()!.monto | soles }}</strong>.
+                    Recepción lo está validando: la reserva se confirma sola y no necesitas volver a pagar.
+                  } @else {
+                    Esta reserva expira si no pagas el depósito de
+                    <strong>{{ r.depositoRequerido | soles }}</strong>.
+                    @if (r.expiraEn) {
+                      Tiempo restante: <strong class="tabular-nums">{{ segundosRestantes() | cuentaRegresiva }}</strong>
+                    }
                   }
                 </p>
               </div>
@@ -227,31 +234,82 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
             <!-- Derecha: acciones -->
             <aside class="space-y-4">
               <!-- Pago del depósito (cliente) -->
-              @if (r.estado === 'PENDIENTE' && auth.esCliente() && folio()?.pagos?.length === 0) {
+              @if (r.estado === 'PENDIENTE' && auth.esCliente()) {
                 <div class="card p-5">
-                  <h3 class="text-[13px] font-semibold text-ink-900">Depósito requerido</h3>
-                  <p class="mt-1 text-[11px] text-ink-500">
-                    Paga el 50 % para confirmar tu reserva.
-                  </p>
-                  <p class="mt-3 font-display text-[28px] font-semibold text-brand-700">
-                    {{ r.depositoRequerido | soles }}
-                  </p>
+                  @if (pagoEnRevision(); as enRevision) {
+                    <!-- Ya hay un pago esperando validación: no se ofrece pagar otra vez. -->
+                    <h3 class="text-[13px] font-semibold text-ink-900">Pago en revisión</h3>
+                    <p class="mt-1 text-[11px] text-ink-500">
+                      Registramos tu pago. Recepción lo está validando y tu reserva se
+                      confirmará automáticamente.
+                    </p>
+                    <p class="mt-3 font-display text-[28px] font-semibold text-brand-700">
+                      {{ enRevision.monto | soles }}
+                    </p>
+                    <p class="mt-1 text-[10px] text-ink-400">
+                      {{ enRevision.metodo }} · en espera de confirmación
+                    </p>
+                    <p class="mt-3 rounded-lg bg-ink-50 px-3 py-2.5 text-[10px] text-ink-600">
+                      No necesitas volver a pagar. Guardamos tu reserva mientras se valida.
+                    </p>
+                  } @else {
+                    <h3 class="text-[13px] font-semibold text-ink-900">Depósito requerido</h3>
+                    <p class="mt-1 text-[11px] text-ink-500">
+                      Paga el {{ porcentajeDeposito() }} % para confirmar tu reserva.
+                    </p>
+                    <p class="mt-3 font-display text-[28px] font-semibold text-brand-700">
+                      {{ r.depositoRequerido | soles }}
+                    </p>
 
-                  <label for="metodo" class="label mt-4">Método de pago</label>
-                  <select id="metodo" class="field" [(ngModel)]="metodo">
-                    @for (m of metodos; track m.valor) {
-                      <option [ngValue]="m.valor">{{ m.etiqueta }}</option>
-                    }
-                  </select>
+                    <!-- Pago con QR: pasarela simulada, se confirma en el servidor. -->
+                    <button type="button" class="btn-primary mt-4 w-full" [disabled]="generandoQr()" (click)="generarQr()">
+                      @if (generandoQr()) {
+                        <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                        Generando QR...
+                      } @else {
+                        Pagar con QR
+                      }
+                    </button>
 
-                  <button type="button" class="btn-primary mt-4 w-full" [disabled]="procesando()" (click)="pagarDeposito()">
-                    @if (procesando()) {
-                      <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                      Procesando...
-                    } @else {
-                      Pagar {{ r.depositoRequerido | soles }}
+                    @if (qr(); as codigo) {
+                      <div class="mt-4 rounded-xl border border-ink-200 p-3">
+                        <img [src]="'data:image/png;base64,' + codigo.imagenBase64"
+                             alt="Código QR para pagar el depósito"
+                             class="mx-auto block h-[190px] w-[190px]" />
+                        <p class="mt-2 text-center text-[10px] text-ink-500">
+                          Escanea este código con la cámara del celular, o
+                          <a [href]="codigo.url" target="_blank" rel="noopener" class="underline">
+                            abre la pasarela
+                          </a>.
+                        </p>
+                      </div>
                     }
-                  </button>
+
+                    <details class="mt-4 border-t border-ink-100 pt-3">
+                      <summary class="cursor-pointer text-[11px] text-ink-500">
+                        Registrar el pago de otra forma
+                      </summary>
+
+                      <label for="metodo" class="label mt-3">Método de pago</label>
+                      <select id="metodo" class="field" [(ngModel)]="metodo">
+                        @for (m of metodos; track m.valor) {
+                          <option [ngValue]="m.valor">{{ m.etiqueta }}</option>
+                        }
+                      </select>
+
+                      <button type="button" class="btn-secondary mt-3 w-full" [disabled]="procesando()" (click)="pagarDeposito()">
+                        @if (procesando()) {
+                          Procesando...
+                        } @else {
+                          Registrar {{ r.depositoRequerido | soles }}
+                        }
+                      </button>
+                    </details>
+
+                    <p class="mt-3 text-[10px] text-ink-400">
+                      Se cobra el monto exacto del depósito. El saldo restante se paga al llegar.
+                    </p>
+                  }
                 </div>
               }
 
@@ -404,6 +462,9 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
   readonly modalCheckIn = signal(false);
 
   readonly segundosRestantes = signal(0);
+  readonly intentoPago = signal(0);
+  readonly qr = signal<PagoQr | null>(null);
+  readonly generandoQr = signal(false);
 
   metodo: MetodoPago = 'TARJETA';
   nuevoCargo = { concepto: 'MINIBAR', descripcion: '', cantidad: 1, precioUnitario: 0 };
@@ -450,6 +511,21 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
     }
   }
 
+  /** Pago registrado que aún espera validación de recepción. */
+  readonly pagoEnRevision = computed(() => {
+    const pagos = this.folio()?.pagos ?? [];
+    return pagos.find(
+      (p) => p.tipo === 'DEPOSITO' && (p.estado === 'PENDIENTE' || p.estado === 'EN_VERIFICACION'),
+    );
+  });
+
+  /** Porcentaje del depósito respecto al total, redondeado. */
+  porcentajeDeposito(): number {
+    const r = this.reserva();
+    if (!r || !r.montoTotal) return 50;
+    return Math.round((r.depositoRequerido / r.montoTotal) * 100);
+  }
+
   clasePago(estado: string): string {
     switch (estado) {
       case 'COMPLETADO': return 'badge-brand';
@@ -459,12 +535,39 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Genera el QR del depósito. La confirmación ocurre en el servidor cuando el
+   * cliente abre el enlace y pulsa "Confirmar" en la pasarela: el dispositivo
+   * nunca marca un pago como pagado.
+   */
+  generarQr(): void {
+    const r = this.reserva();
+    if (!r || this.generandoQr()) return;
+
+    this.generandoQr.set(true);
+
+    this.reservasService.qrDeposito(r.id).subscribe({
+      next: (codigo) => {
+        this.generandoQr.set(false);
+        this.qr.set(codigo);
+      },
+      error: (err: { error?: ApiError }) => {
+        this.generandoQr.set(false);
+        this.notify.error(err?.error?.message ?? 'No se pudo generar el QR.');
+      },
+    });
+  }
+
   pagarDeposito(): void {
     const r = this.reserva();
     if (!r || this.procesando()) return;
 
     this.procesando.set(true);
-    const idempotencyKey = `web-${r.id}-${Date.now()}`;
+
+    // La clave es estable por reserva e intento: un doble clic no crea dos
+    // cobros, pero un reintento tras un rechazo si puede generar uno nuevo
+    // (el backend rechaza el segundo pago si ya hay uno en revision).
+    const idempotencyKey = `web-dep-${r.id}-${this.intentoPago()}`;
 
     this.reservasService
       .registrarPago(r.id, {
@@ -476,12 +579,14 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.procesando.set(false);
-          this.notify.exito('Depósito registrado. Espera la confirmación de recepción.');
+          this.intentoPago.update((n) => n + 1);
+          this.notify.exito('Depósito enviado. Recepción lo validará y tu reserva se confirmará.');
           this.cargar(r.id);
         },
         error: (err: { error?: ApiError }) => {
           this.procesando.set(false);
           this.notify.error(err?.error?.message ?? 'No se pudo registrar el pago.');
+          this.cargar(r.id);
         },
       });
   }

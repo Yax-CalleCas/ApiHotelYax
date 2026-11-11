@@ -10,6 +10,7 @@ import {
   Estadia,
   Folio,
   Pago,
+  PagoQr,
   Reserva,
   ReservaResumen,
 } from '../models/api.models';
@@ -91,6 +92,14 @@ export class ReservaService {
 
   registrarPago(reservaId: number, request: CrearPagoRequest): Observable<Pago> {
     return this.http.post<Pago>(`${this.base}/reservas/${reservaId}/pagos`, request);
+  }
+
+  /**
+   * Genera el QR del depósito (pasarela simulada).
+   * Es idempotente: pedirlo dos veces reutiliza el pago pendiente.
+   */
+  qrDeposito(reservaId: number): Observable<PagoQr> {
+    return this.http.get<PagoQr>(`${this.base}/reservas/${reservaId}/pago/qr`);
   }
 
   aprobarPago(pagoId: number, codigoOperacion?: string): Observable<Pago> {

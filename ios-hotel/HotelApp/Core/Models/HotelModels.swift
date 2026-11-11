@@ -401,6 +401,49 @@ struct ReservaResumen: Decodable, Identifiable, Equatable, Sendable {
     let checkOut: String
     let montoTotal: Decimal
     let huespedTelefono: String?
+    /// El deposito del 50 % ya fue aprobado por recepcion.
+    let depositoPagado: Bool
+    /// Hay un pago registrado esperando validacion.
+    let pagoEnRevision: Bool
+
+    /// Se declara a mano: al implementar `init(from:)` el compilador no
+    /// sintetiza este enum y el codigo no compilaria.
+    private enum CodingKeys: String, CodingKey {
+        case id, codigo, estado, huespedNombre, checkIn, checkOut
+        case montoTotal, huespedTelefono, depositoPagado, pagoEnRevision
+    }
+
+    /// Decodificacion tolerante: si la app apunta a un backend anterior que
+    /// aun no envia estos campos, se asume "sin deposito" en lugar de fallar
+    /// toda la lista de reservas.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        codigo = try c.decode(String.self, forKey: .codigo)
+        estado = try c.decode(String.self, forKey: .estado)
+        huespedNombre = try c.decode(String.self, forKey: .huespedNombre)
+        checkIn = try c.decode(String.self, forKey: .checkIn)
+        checkOut = try c.decode(String.self, forKey: .checkOut)
+        montoTotal = try c.decode(Decimal.self, forKey: .montoTotal)
+        huespedTelefono = try c.decodeIfPresent(String.self, forKey: .huespedTelefono)
+        depositoPagado = try c.decodeIfPresent(Bool.self, forKey: .depositoPagado) ?? false
+        pagoEnRevision = try c.decodeIfPresent(Bool.self, forKey: .pagoEnRevision) ?? false
+    }
+
+    init(id: Int, codigo: String, estado: String, huespedNombre: String,
+         checkIn: String, checkOut: String, montoTotal: Decimal,
+         huespedTelefono: String?, depositoPagado: Bool, pagoEnRevision: Bool) {
+        self.id = id
+        self.codigo = codigo
+        self.estado = estado
+        self.huespedNombre = huespedNombre
+        self.checkIn = checkIn
+        self.checkOut = checkOut
+        self.montoTotal = montoTotal
+        self.huespedTelefono = huespedTelefono
+        self.depositoPagado = depositoPagado
+        self.pagoEnRevision = pagoEnRevision
+    }
 }
 
 struct LineaReservaRequest: Encodable, Sendable {
@@ -505,6 +548,18 @@ struct Folio: Codable, Identifiable, Equatable, Sendable {
 
     /// Pagos pendientes de verificación por recepción.
     var pagosEnVerificacion: [Pago] { pagos.filter { $0.pendiente } }
+}
+
+/// QR del deposito generado por el backend (pasarela simulada).
+struct PagoQr: Decodable, Sendable {
+    let pagoId: Int
+    let monto: Decimal
+    let estado: String
+    /// Enlace que contiene el QR; se puede abrir en Safari.
+    let url: String
+    /// PNG ya renderizado por el backend: la app no genera el QR.
+    let imagenBase64: String
+    let expiraEn: String?
 }
 
 struct CrearPagoRequest: Encodable, Sendable {

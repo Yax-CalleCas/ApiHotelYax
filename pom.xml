@@ -69,6 +69,19 @@
             <version>42.7.3</version>
         </dependency>
 
+        <!-- QR: generacion del PNG del pago simulado (ZXing).
+             Se usa el encoder de matriz, sin dependencias nativas. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>javase</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>

@@ -150,10 +150,15 @@ public class DtoMapper {
     }
 
     public ReservaResumenDto toResumen(Reserva r) {
+        return toResumen(r, false, false);
+    }
+
+    public ReservaResumenDto toResumen(Reserva r, boolean depositoPagado, boolean pagoEnRevision) {
         if (r == null) return null;
         return new ReservaResumenDto(r.getId(), r.getCodigo(), r.getEstado(),
                 r.getHuespedTitular().nombreCompleto(), r.getCheckIn(), r.getCheckOut(),
-                r.getMontoTotal(), r.getHuespedTitular().getTelefono());
+                r.getMontoTotal(), r.getHuespedTitular().getTelefono(),
+                depositoPagado, pagoEnRevision);
     }
 
     // ---- Folio ----

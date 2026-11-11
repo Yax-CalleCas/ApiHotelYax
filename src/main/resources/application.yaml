@@ -19,6 +19,16 @@ app:
     deposito-porcentaje: ${HOTEL_DEPOSITO_PORCENTAJE:50}
     reserva-expiracion-minutos: ${HOTEL_RESERVA_EXPIRACION_MINUTOS:30}
 
+  # Pago con QR simulado (pasarela de demostracion, sin dinero real).
+  # El objetivo es demostrar el flujo completo: intencion -> prueba ->
+  # verificacion en el servidor -> confirmacion.
+  pago-qr:
+    habilitado: ${PAGO_QR_HABILITADO:true}
+    secreto: ${PAGO_QR_SECRETO:clave-de-desarrollo-qr-hotel-agrocorp-2026}
+    validez-minutos: ${PAGO_QR_VALIDEZ_MINUTOS:30}
+    # Vacio = se deduce del host de la peticion.
+    url-base: ${PAGO_QR_URL_BASE:}
+
 server:
   port: ${SERVER_PORT:8082}
   error:

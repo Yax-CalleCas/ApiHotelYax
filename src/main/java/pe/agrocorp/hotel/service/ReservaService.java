@@ -41,6 +41,7 @@ public class ReservaService {
     private final TarifaRepository tarifaRepository;
     private final FolioRepository folioRepository;
     private final FolioService folioService;
+    private final PagoRepository pagoRepository;
     private final NotificacionService notificacionService;
     private final NegocioProperties negocio;
     private final DtoMapper mapper;
@@ -320,7 +321,7 @@ public class ReservaService {
 
         if (sedeFiltro == null && !SecurityUtils.esAdmin()) {
             // Sin sede explicita, el usuario solo ve las suyas.
-            return reservasDeCliente().stream().map(mapper::toResumen).toList();
+            return resumenesDe(reservasDeCliente());
         }
 
         if (sedeFiltro == null) {
@@ -334,15 +335,40 @@ public class ReservaService {
         LocalDate desdeFiltro = desde != null ? desde : LocalDate.now().minusMonths(1);
         LocalDate hastaFiltro = hasta != null ? hasta : LocalDate.now().plusMonths(6);
 
-        return reservaRepository.buscar(sedeFiltro,
-                        estado != null && !estado.isBlank() ? estado.toUpperCase() : null,
-                        desdeFiltro, hastaFiltro)
-                .stream().map(mapper::toResumen).toList();
+        return resumenesDe(reservaRepository.buscar(sedeFiltro,
+                estado != null && !estado.isBlank() ? estado.toUpperCase() : null,
+                desdeFiltro, hastaFiltro));
     }
 
     @Transactional(readOnly = true)
     public List<ReservaResumenDto> misReservas() {
-        return reservasDeCliente().stream().map(mapper::toResumen).toList();
+        return resumenesDe(reservasDeCliente());
+    }
+
+    /**
+     * Resumen con el estado del deposito resuelto en una sola consulta.
+     *
+     * Asi la app puede decidir si muestra "Pagar deposito", "Pago en revision"
+     * o "Confirmada" sin pedir el folio completo de cada reserva.
+     */
+    private List<ReservaResumenDto> resumenesDe(List<Reserva> reservas) {
+        if (reservas.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = reservas.stream().map(Reserva::getId).toList();
+
+        java.util.Set<Long> conDeposito = new java.util.HashSet<>(
+                pagoRepository.reservasConPagoCompletado(ids, Pago.DEPOSITO));
+        java.util.Set<Long> enRevision = new java.util.HashSet<>(
+                pagoRepository.reservasConPagoEnRevision(ids,
+                        java.util.Set.of(Pago.PENDIENTE, Pago.EN_VERIFICACION)));
+
+        return reservas.stream()
+                .map(r -> mapper.toResumen(r,
+                        conDeposito.contains(r.getId()),
+                        enRevision.contains(r.getId())))
+                .toList();
     }
 
     private List<Reserva> reservasDeCliente() {
@@ -422,6 +448,10 @@ public class ReservaService {
 
         reservaRepository.save(reserva);
 
+        // Un pago en revision de una reserva cancelada queda muerto: se rechaza
+        // para que no siga apareciendo en la cola de recepcion.
+        rechazarPagosEnRevision(reserva.getId(), "Reserva cancelada");
+
         // Los cargos de alojamiento dejan de ser exigibles: se anulan (nunca se
         // borran) para que una reserva cancelada no siga mostrando saldo pendiente.
         folioService.anularCargosDeAlojamiento(reserva,
@@ -472,6 +502,10 @@ public class ReservaService {
     /**
      * Job: libera reservas PENDIENTES cuyo plazo de deposito vencio.
      * Se ejecuta cada minuto; el lock pesimista evita doble proceso.
+     *
+     * Una reserva con un pago en revision (PENDIENTE/EN_VERIFICACION) NO se
+     * libera: el cliente ya hizo su parte y solo falta que recepcion la valide.
+     * Se le concede el mismo plazo extra desde la creacion del pago.
      */
     @Transactional
     public int expirarPendientes() {
@@ -479,19 +513,74 @@ public class ReservaService {
         int expiradas = 0;
 
         for (Reserva reserva : vencidas) {
-            reserva.setEstado(EstadoReserva.CANCELADA);
-            for (ReservaHabitacion linea : reserva.getLineas()) {
-                linea.setEstado("CANCELADA");
+            Reserva bloqueada = reservaRepository.findByIdForUpdate(reserva.getId())
+                    .orElse(null);
+            if (bloqueada == null || !EstadoReserva.PENDIENTE.equals(bloqueada.getEstado())) {
+                continue;
             }
-            reservaRepository.save(reserva);
+
+            if (tienePagoEnRevision(bloqueada.getId())) {
+                // Margen extra para que recepcion resuelva la revision.
+                if (bloqueada.getExpiraEn() == null
+                        || bloqueada.getExpiraEn()
+                                .plusMinutes(negocio.getReservaExpiracionMinutos())
+                                .isAfter(OffsetDateTime.now())) {
+                    continue;
+                }
+                log.warn("Reserva {} lleva demasiado tiempo con un pago sin validar",
+                        bloqueada.getCodigo());
+            }
+
+            liberarReserva(bloqueada, "expirada por falta de deposito");
             expiradas++;
-            log.info("Reserva {} expirada por falta de deposito", reserva.getCodigo());
         }
 
         return expiradas;
     }
 
-    // ------------------------------------------------------------------
+    private boolean tienePagoEnRevision(Long reservaId) {
+        return pagoRepository.findFirstByFolioReservaIdAndEstadoInOrderByCreadoEnDesc(
+                reservaId, java.util.Set.of(Pago.PENDIENTE, Pago.EN_VERIFICACION))
+                .isPresent();
+    }
+
+    /** Rechaza los pagos abiertos de una reserva que deja de existir. */
+    private void rechazarPagosEnRevision(Long reservaId, String motivo) {
+        List<Pago> abiertos = pagoRepository.findByFolioReservaIdAndEstadoIn(
+                reservaId, java.util.Set.of(Pago.PENDIENTE, Pago.EN_VERIFICACION));
+
+        for (Pago pago : abiertos) {
+            pago.setEstado(Pago.RECHAZADO);
+            pago.setMotivoRechazo(motivo);
+            pago.setVerificadoEn(OffsetDateTime.now());
+            pagoRepository.save(pago);
+        }
+
+        if (!abiertos.isEmpty()) {
+            log.info("Reserva {}: {} pagos en revision rechazados ({})",
+                    reservaId, abiertos.size(), motivo);
+        }
+    }
+
+    /**
+     * Libera una reserva no confirmada: cancela sus lineas y anula los cargos
+     * de alojamiento para que el huesped no quede como deudor de una estadia
+     * que ya no va a ocurrir (el trigger del folio recalcula el saldo a cero).
+     */
+    private void liberarReserva(Reserva reserva, String motivo) {
+        reserva.setEstado(EstadoReserva.CANCELADA);
+        reserva.setExpiraEn(null);
+
+        for (ReservaHabitacion linea : reserva.getLineas()) {
+            linea.setEstado("CANCELADA");
+        }
+        reservaRepository.save(reserva);
+
+        rechazarPagosEnRevision(reserva.getId(), "Reserva " + motivo);
+        folioService.anularCargosDeAlojamiento(reserva, "Reserva " + motivo);
+
+        log.info("Reserva {} {} y liberada", reserva.getCodigo(), motivo);
+    }
 
     private void validarRango(LocalDate checkIn, LocalDate checkOut) {
         if (checkIn == null || checkOut == null) {

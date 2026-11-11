@@ -104,7 +104,9 @@ public final class ReservaDtos {
             LocalDate checkIn,
             LocalDate checkOut,
             BigDecimal montoTotal,
-            String huespedTelefono) {
+            String huespedTelefono,
+            boolean depositoPagado,
+            boolean pagoEnRevision) {
     }
 
     public record CancelarReservaRequest(

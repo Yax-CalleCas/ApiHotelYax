@@ -232,13 +232,17 @@ struct DetalleReservaOperacionView: View {
         mensaje = nil
 
         do {
+            // La clave lleva el numero de intento leido del servidor: un doble
+            // toque no cobra dos veces, pero tras un rechazo se puede reintentar.
+            let intento = folio.pagos.filter { $0.tipo == "SALDO" }.count + 1
+
             let pago = try await api.registrarPago(
                 reservaId: r.id,
                 request: CrearPagoRequest(
                     tipo: "SALDO",
                     metodo: "EFECTIVO",
                     monto: folio.saldo,
-                    idempotencyKey: "ios-saldo-\(r.id)-\(folio.saldo)",
+                    idempotencyKey: "ios-saldo-\(r.id)-\(intento)",
                     codigoOperacion: nil))
 
             // En recepción el cobro se aprueba en el acto.

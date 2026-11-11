@@ -23,9 +23,21 @@ final class PersistenciaController {
             container.persistentStoreDescriptions = [descripcion]
         }
 
-        container.loadPersistentStores { _, error in
+        // El modelo se define en codigo: al anadir atributos (por ejemplo
+        // depositoPagado / pagoEnRevision) la tienda existente del usuario
+        // debe migrar sola. Sin esto, loadPersistentStores falla y la app
+        // muere en el arranque para quien ya la tenia instalada.
+        for descripcion in container.persistentStoreDescriptions {
+            descripcion.shouldMigrateStoreAutomatically = true
+            descripcion.shouldInferMappingModelAutomatically = true
+        }
+
+        container.loadPersistentStores { [coordinador = container.persistentStoreCoordinator] _, error in
             if let error = error as NSError? {
-                fatalError("No se pudo cargar Core Data: \(error)")
+                // Ultimo recurso: se recrea la cache local en lugar de romper
+                // la app. La fuente de verdad es el backend, no el cache.
+                NSLog("Core Data no cargo (%@). Se recrea la cache local.", error)
+                try? PersistenciaController.recrearTienda(coordinador)
             }
         }
 
@@ -37,6 +49,24 @@ final class PersistenciaController {
         let contexto = container.newBackgroundContext()
         contexto.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         return contexto
+    }
+
+    /// Recrea la tienda local cuando el modelo no puede migrar.
+    /// Solo se pierde la cache de reservas: el backend es la fuente de verdad.
+    private static func recrearTienda(_ coordinador: NSPersistentStoreCoordinator) throws {
+        for tienda in coordinador.persistentStores {
+            if let url = tienda.url {
+                try? FileManager.default.removeItem(at: url)
+            }
+            try coordinador.remove(tienda)
+        }
+
+        // SQLite exige una URL concreta: `nil` solo es valido en memoria.
+        let url = NSPersistentContainer.defaultDirectoryURL()
+            .appendingPathComponent("HotelModel.sqlite")
+
+        try coordinador.addPersistentStore(
+            ofType: NSSQLiteStoreType, configurationName: nil, at: url)
     }
 
     func guardarContexto(_ contexto: NSManagedObjectContext) throws {
@@ -58,6 +88,8 @@ final class PersistenciaController {
             entidad.checkIn = FechaAPI.parsear(r.checkIn)
             entidad.checkOut = FechaAPI.parsear(r.checkOut)
             entidad.montoTotal = NSDecimalNumber(decimal: r.montoTotal)
+            entidad.depositoPagado = NSNumber(value: r.depositoPagado)
+            entidad.pagoEnRevision = NSNumber(value: r.pagoEnRevision)
             entidad.actualizadoEn = Date()
         }
 

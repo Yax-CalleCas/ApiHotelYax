@@ -84,6 +84,40 @@ public class NotificacionService {
                 "Pago confirmado " + reserva.getCodigo(),
                 "Se registro un pago de S/ " + pago.getMonto() + " (" + pago.getTipo() + ").",
                 pago.getId(), "PAGO");
+
+        // El cliente debe saber que su deposito ya fue validado: sin este aviso
+        // la app seguia mostrando la reserva como pendiente.
+        if (reserva.getHuespedTitular().getUsuario() != null) {
+            String mensaje = Pago.DEPOSITO.equals(pago.getTipo())
+                    ? "Tu deposito de S/ " + pago.getMonto()
+                            + " fue confirmado. La reserva " + reserva.getCodigo()
+                            + " ya esta garantizada."
+                    : "Registramos tu pago de S/ " + pago.getMonto()
+                            + " en la reserva " + reserva.getCodigo() + ".";
+            crear(reserva.getHuespedTitular().getUsuario().getId(),
+                    "PAGO_RECIBIDO",
+                    "Pago confirmado",
+                    mensaje,
+                    reserva.getId(), "RESERVA");
+        }
+    }
+
+    @Transactional
+    public void notificarPagoRechazado(Pago pago) {
+        Reserva reserva = pago.getFolio().getReserva();
+
+        if (reserva.getHuespedTitular().getUsuario() != null) {
+            String motivo = pago.getMotivoRechazo() != null
+                    ? " Motivo: " + pago.getMotivoRechazo() + "."
+                    : "";
+            crear(reserva.getHuespedTitular().getUsuario().getId(),
+                    "PAGO_RECHAZADO",
+                    "Pago no validado",
+                    "No pudimos validar tu pago de S/ " + pago.getMonto()
+                            + " de la reserva " + reserva.getCodigo() + "." + motivo
+                            + " Puedes registrar un nuevo pago.",
+                    reserva.getId(), "RESERVA");
+        }
     }
 
     @Transactional

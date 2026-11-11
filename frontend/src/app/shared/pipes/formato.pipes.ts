@@ -77,7 +77,7 @@ export class FechaCortaPipe implements PipeTransform {
 @Pipe({ name: 'estadoReserva' })
 export class EstadoReservaPipe implements PipeTransform {
   private readonly etiquetas: Record<string, string> = {
-    PENDIENTE: 'Pendiente de pago',
+    PENDIENTE: 'Esperando depósito',
     CONFIRMADA: 'Confirmada',
     EN_CURSO: 'En curso',
     COMPLETADA: 'Completada',
@@ -110,9 +110,9 @@ export class EstadoHabitacionPipe implements PipeTransform {
 @Pipe({ name: 'estadoPago' })
 export class EstadoPagoPipe implements PipeTransform {
   private readonly etiquetas: Record<string, string> = {
-    PENDIENTE: 'Pendiente',
+    PENDIENTE: 'Por validar',
     EN_VERIFICACION: 'En verificación',
-    COMPLETADO: 'Completado',
+    COMPLETADO: 'Pagado',
     RECHAZADO: 'Rechazado',
     REEMBOLSADO: 'Reembolsado',
   };

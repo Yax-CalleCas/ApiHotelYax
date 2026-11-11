@@ -184,7 +184,7 @@ enum Etiquetas {
 
     static func estadoReserva(_ estado: String) -> (texto: String, color: Color) {
         switch estado {
-        case "PENDIENTE": return ("Pendiente de pago", Tema.alerta)
+        case "PENDIENTE": return ("Esperando depósito", Tema.alerta)
         case "CONFIRMADA": return ("Confirmada", Tema.exito)
         case "EN_CURSO": return ("En curso", Tema.azul)
         case "COMPLETADA": return ("Completada", Tema.textoSecundario)
@@ -208,7 +208,7 @@ enum Etiquetas {
     static func estadoPago(_ estado: String) -> (texto: String, color: Color) {
         switch estado {
         case "COMPLETADO": return ("Pagado", Tema.exito)
-        case "PENDIENTE": return ("Pendiente", Tema.alerta)
+        case "PENDIENTE": return ("Por validar", Tema.alerta)
         case "EN_VERIFICACION": return ("En verificación", Tema.info)
         case "RECHAZADO": return ("Rechazado", Tema.peligro)
         case "REEMBOLSADO": return ("Reembolsado", Tema.textoSecundario)

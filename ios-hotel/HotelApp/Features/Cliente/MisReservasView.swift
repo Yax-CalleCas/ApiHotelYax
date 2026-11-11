@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Mis reservas (cliente).
 ///
@@ -110,6 +111,21 @@ struct MisReservasView: View {
                     EtiquetaEstado(texto: estado.texto, color: estado.color)
                 }
 
+                // El cliente debe saber en la lista si le falta pagar, si su
+                // pago esta en revision o si ya esta todo en orden.
+                if r.estado == "PENDIENTE" {
+                    HStack(spacing: 6) {
+                        Image(systemName: r.pagoEnRevision
+                              ? "clock.arrow.circlepath" : "exclamationmark.circle")
+                            .font(.system(size: 10))
+                        Text(r.pagoEnRevision
+                             ? "Pago en revisión por recepción"
+                             : "Falta el depósito del 50 %")
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundStyle(r.pagoEnRevision ? Tema.info : Tema.alerta)
+                }
+
                 HStack {
                     Label(FechaAPI.formatear(FechaAPI.parsear(r.checkIn)),
                           systemImage: "calendar")
@@ -165,12 +181,15 @@ struct DetalleReservaView: View {
 
     @Environment(ReservaStore.self) private var reservas
     @Environment(SesionStore.self) private var sesion
+    @Environment(\.scenePhase) private var escena
 
     @State private var reserva: Reserva?
     @State private var folio: Folio?
     @State private var cargando = true
     @State private var metodo = "TARJETA"
     @State private var pagando = false
+    @State private var generandoQr = false
+    @State private var qr: PagoQr?
     @State private var cancelando = false
     @State private var error: String?
     @State private var mensajeExito: String?
@@ -224,6 +243,13 @@ struct DetalleReservaView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cargar() }
         .task { await cargar() }
+        // Al volver de Safari (tras confirmar el pago) se refresca el estado:
+        // sin esto el cliente sigue viendo "esperando deposito" hasta que
+        // recuerde tirar hacia abajo.
+        .onChange(of: escena) { _, nueva in
+            guard nueva == .active else { return }
+            Task { await cargar() }
+        }
     }
 
     // MARK: - Subvistas
@@ -402,46 +428,121 @@ struct DetalleReservaView: View {
     }
 
     private func bloqueDeposito(_ r: Reserva, folio: Folio) -> some View {
-        let monto = min(r.depositoRequerido, folio.saldo)
+        // El backend exige el monto exacto del deposito (50 %). Se muestra el
+        // requerido, nunca un importe recortado contra el saldo.
+        let monto = r.depositoRequerido
+        let enRevision = folio.pagosEnVerificacion.first { $0.tipo == "DEPOSITO" }
 
         return Tarjeta {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Pagar depósito")
+                Text(enRevision == nil ? "Pagar depósito" : "Pago en revisión")
                     .font(.system(size: 14, weight: .semibold))
 
-                Text("Paga el 50 % para confirmar tu reserva.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Tema.textoSecundario)
+                if let enRevision {
+                    Text("Registramos tu depósito y recepción lo está validando. No necesitas volver a pagar: la reserva se confirma automáticamente.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Tema.textoSecundario)
 
-                Text(Tema.soles(monto))
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundStyle(Tema.azul)
+                    Text(Tema.soles(enRevision.monto))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .foregroundStyle(Tema.azul)
 
-                Text("Método de pago").font(.system(size: 11, weight: .semibold))
-
-                Picker("Método", selection: $metodo) {
-                    ForEach(metodos) { m in
-                        Text(m.etiqueta).tag(m.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                if folio.pagosEnVerificacion.isEmpty {
-                    BotonPrincipal(titulo: "Pagar \(Tema.soles(monto))",
-                                   icono: "creditcard",
-                                   cargando: pagando) {
-                        Task { await pagar(r) }
-                    }
+                    Aviso(tipo: .info, titulo: "En verificación",
+                          mensaje: "Método: \(enRevision.metodo). Te avisaremos al confirmarlo.")
                 } else {
-                    Aviso(tipo: .info, titulo: "Pago en verificación",
-                          mensaje: "Recepción está validando tu pago. Te avisaremos al confirmarlo.")
-                }
+                    Text("Paga el 50 % para confirmar tu reserva. El saldo restante se cobra al llegar.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Tema.textoSecundario)
 
-                Text("El pago queda pendiente hasta que recepción lo verifique.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Tema.textoSecundario)
+                    Text(Tema.soles(monto))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .foregroundStyle(Tema.azul)
+
+                    // Pago con QR: el codigo lo genera el backend y la
+                    // confirmacion tambien ocurre alli. La app solo muestra.
+                    if let qr {
+                        VStack(spacing: 8) {
+                            if let imagen = imagenQr(qr) {
+                                Image(uiImage: imagen)
+                                    .interpolation(.none)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 190, height: 190)
+                                    .background(.white)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+
+                            Text("Escanea el código con la cámara del celular o ábrelo aquí.")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Tema.textoSecundario)
+                                .multilineTextAlignment(.center)
+
+                            Button {
+                                abrirPasarela(qr)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "safari")
+                                    Text("Abrir pasarela")
+                                }
+                                .font(.system(size: 12, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(Tema.azul.opacity(0.10))
+                                .foregroundStyle(Tema.azul)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                    } else {
+                        BotonPrincipal(titulo: "Pagar con QR",
+                                       icono: "qrcode",
+                                       cargando: generandoQr) {
+                            Task { await generarQr(r) }
+                        }
+
+                        // Registro manual (Yape, transferencia...). Queda en
+                        // segundo plano: el camino principal es el QR.
+                        Text("Método para el registro manual")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Tema.textoSecundario)
+                            .padding(.top, 4)
+
+                        Picker("Método", selection: $metodo) {
+                            ForEach(metodos) { m in
+                                Text(m.etiqueta).tag(m.id)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+
+                        Button {
+                            Task { await pagar(r) }
+                        } label: {
+                            Text("Registrar el pago de otra forma")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Tema.textoSecundario)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(pagando)
+                    }
+                }
             }
         }
+    }
+
+    /// Decodifica el PNG que envia el backend.
+    private func imagenQr(_ qr: PagoQr) -> UIImage? {
+        guard let data = Data(base64Encoded: qr.imagenBase64) else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// Abre la pasarela en Safari. Al confirmar alli, el pago se aprueba en
+    /// el servidor; al volver a la app, `refreshable` recarga el estado.
+    private func abrirPasarela(_ qr: PagoQr) {
+        guard let url = URL(string: qr.url) else { return }
+        UIApplication.shared.open(url)
     }
 
     private func fila(_ etiqueta: String, _ valor: String) -> some View {
@@ -461,6 +562,24 @@ struct DetalleReservaView: View {
         reserva = await reservas.obtener(id: reservaId)
         folio = (try? await HotelAPI.shared.folio(reservaId: reservaId)) ?? reserva?.folio
         cargando = false
+    }
+
+    /// Pide al backend el QR del deposito (pasarela simulada).
+    private func generarQr(_ r: Reserva) async {
+        guard !generandoQr else { return }
+        generandoQr = true
+        error = nil
+        mensajeExito = nil
+
+        do {
+            qr = try await HotelAPI.shared.qrDeposito(reservaId: r.id)
+        } catch let apiError as APIError {
+            error = apiError.mensajeUsuario
+        } catch {
+            self.error = "No se pudo generar el código QR."
+        }
+
+        generandoQr = false
     }
 
     private func pagar(_ r: Reserva) async {

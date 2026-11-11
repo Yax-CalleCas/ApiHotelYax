@@ -383,6 +383,10 @@ export interface ReservaResumen {
   checkOut: string;
   montoTotal: number;
   huespedTelefono: string | null;
+  /** El depósito del 50 % ya fue aprobado. */
+  depositoPagado: boolean;
+  /** Hay un pago registrado esperando validación de recepción. */
+  pagoEnRevision: boolean;
 }
 
 /* ---------------- Estancia ---------------- */
@@ -442,6 +446,19 @@ export interface Folio {
   saldo: number;
   cargos: Cargo[];
   pagos: Pago[];
+}
+
+/* ---------------- Pago QR ---------------- */
+
+export interface PagoQr {
+  pagoId: number;
+  monto: number;
+  estado: EstadoPago;
+  /** Enlace que contiene el QR (también se puede abrir directamente). */
+  url: string;
+  /** PNG en base64, listo para el atributo `src`. */
+  imagenBase64: string;
+  expiraEn: string | null;
 }
 
 export interface CrearCargoRequest {

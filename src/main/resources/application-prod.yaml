@@ -22,3 +22,9 @@ management:
 app:
   seed:
     enabled: ${APP_SEED_ENABLED:false}
+
+  # El cobro simulado se apaga en produccion: con el activo, cualquiera
+  # podria confirmar un pago sin pagar. Se enciende solo en demo.
+  pago-qr:
+    habilitado: ${PAGO_QR_HABILITADO:false}
+    secreto: ${PAGO_QR_SECRETO}

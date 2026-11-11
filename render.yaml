@@ -42,6 +42,13 @@ services:
         sync: false
       - key: FIREBASE_PROJECT_ID
         sync: false
+      # Pago con QR simulado: pasarela de demostracion, NO cobra dinero real.
+      # Se habilita explicitamente aqui (el default del codigo es false) y el
+      # secreto lo genera Render: sin el, nadie podria falsificar un QR.
+      - key: PAGO_QR_HABILITADO
+        value: "true"
+      - key: PAGO_QR_SECRETO
+        generateValue: true
 
   # Frontend Angular como sitio estatico.
   # Nota: los sitios estaticos son gratuitos y NO admiten la clave `plan`.

@@ -156,10 +156,11 @@ class EsquemaIntegridadTest extends AbstractIntegrationTest {
     }
 
     private Contexto contexto() {
-        String sufijo = String.valueOf(System.nanoTime());
+        String sufijo = sufijoUnico();
+        String corto = sufijo.length() > 6 ? sufijo.substring(sufijo.length() - 6) : sufijo;
 
         Sede sede = sedeRepository.save(Sede.builder()
-                .nombre("Sede Test " + sufijo).codigo("T" + sufijo.substring(8)).build());
+                .nombre("Sede Test " + sufijo).codigo("T" + corto).build());
 
         Piso piso = pisoRepository.save(Piso.builder()
                 .sede(sede).numero(1).nombre("Piso test").build());
@@ -171,11 +172,11 @@ class EsquemaIntegridadTest extends AbstractIntegrationTest {
 
         Habitacion habitacion = habitacionRepository.save(Habitacion.builder()
                 .sede(sede).piso(piso).categoria(categoria)
-                .numero("T" + sufijo.substring(8))
+                .numero("T" + corto)
                 .estado(EstadoHabitacion.DISPONIBLE).build());
 
         Huesped huesped = huespedRepository.save(Huesped.builder()
-                .tipoDocumento("DNI").numeroDocumento("9" + sufijo.substring(1, 9))
+                .tipoDocumento("DNI").numeroDocumento("9" + corto)
                 .nombres("Test").apellidos("Integridad").build());
 
         PoliticaCancelacion politica = politicaRepository.save(
@@ -183,7 +184,7 @@ class EsquemaIntegridadTest extends AbstractIntegrationTest {
 
         Folio folio = folioRepository.save(Folio.builder()
                 .reserva(reservaRepository.save(Reserva.builder()
-                        .codigo("T-" + (sufijo.length() > 12 ? sufijo.substring(6) : sufijo))
+                        .codigo("T-" + sufijo)
                         .sede(sede).huespedTitular(huesped).politica(politica)
                         .checkIn(LocalDate.of(2027, 5, 1))
                         .checkOut(LocalDate.of(2027, 5, 2))
@@ -195,9 +196,22 @@ class EsquemaIntegridadTest extends AbstractIntegrationTest {
         return new Contexto(sede, piso, categoria, habitacion, huesped, politica, folio);
     }
 
+    /**
+     * Secuencial unico entre llamadas.
+     *
+     * `System.nanoTime()` solo no basta: dos invocaciones muy cercanas pueden
+     * producir el mismo sufijo y romper las claves unicas (sedes.codigo).
+     */
+    private static final java.util.concurrent.atomic.AtomicLong SECUENCIA =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    private static String sufijoUnico() {
+        return System.nanoTime() + "" + SECUENCIA.incrementAndGet();
+    }
+
     private void crearLinea(Contexto ctx, String desde, String hasta) {
         Reserva reserva = reservaRepository.save(Reserva.builder()
-                .codigo("L-" + (System.nanoTime() % 100000000))
+                .codigo("L-" + sufijoUnico())
                 .sede(ctx.sede).huespedTitular(ctx.huesped).politica(ctx.politica)
                 .checkIn(LocalDate.parse(desde))
                 .checkOut(LocalDate.parse(hasta))

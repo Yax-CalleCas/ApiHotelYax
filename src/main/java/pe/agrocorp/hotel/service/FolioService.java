@@ -30,6 +30,7 @@ public class FolioService {
     private final PagoRepository pagoRepository;
     private final PagoEventoRepository eventoRepository;
     private final ReservaRepository reservaRepository;
+    private final NotificacionService notificacionService;
     private final DtoMapper mapper;
 
     // ------------------------------------------------------------------
@@ -167,6 +168,9 @@ public class FolioService {
         }
 
         Folio folio = buscarFolioPorReserva(reservaId);
+        Reserva reserva = folio.getReserva();
+
+        validarReservaCobrable(reserva);
 
         if ("CERRADO".equals(folio.getEstado())
                 && !Pago.REEMBOLSO.equals(request.tipo())) {
@@ -177,6 +181,13 @@ public class FolioService {
         String tipo = request.tipo().toUpperCase();
         validarTipoPago(tipo);
         validarMontoContraSaldo(folio, tipo, request.monto());
+
+        // El deposito no es un abono libre: es exactamente el 50 % exigido.
+        // Sin esta regla se podia pagar S/ 1 como DEPOSITO, recepcion lo
+        // aprobaba y la reserva quedaba CONFIRMADA sin haber pagado nada.
+        if (Pago.DEPOSITO.equals(tipo)) {
+            validarDeposito(reserva, request.monto());
+        }
 
         if (request.codigoOperacion() != null) {
             pagoRepository.findByCodigoOperacionIgnoreCase(request.codigoOperacion())
@@ -200,6 +211,58 @@ public class FolioService {
         return mapper.toDto(pagoRepository.save(pago));
     }
 
+    /** Una reserva cancelada o completada no admite cobros nuevos. */
+    private void validarReservaCobrable(Reserva reserva) {
+        if (EstadoReserva.CANCELADA.equals(reserva.getEstado())) {
+            throw new BusinessException(
+                    "La reserva esta cancelada: no admite pagos",
+                    HttpStatus.CONFLICT, "RESERVA_CANCELADA");
+        }
+        if (EstadoReserva.COMPLETADA.equals(reserva.getEstado())) {
+            throw new BusinessException(
+                    "La reserva ya fue completada: no admite pagos",
+                    HttpStatus.CONFLICT, "RESERVA_COMPLETADA");
+        }
+    }
+
+    /**
+     * Reglas del deposito:
+     *  - el monto debe ser exactamente {@code depositoRequerido};
+     *  - solo puede existir un deposito completado por reserva;
+     *  - no puede haber dos depositos abiertos esperando aprobacion
+     *    (el cliente pulsa "pagar" varias veces y solo debe haber un cobro).
+     */
+    private void validarDeposito(Reserva reserva, BigDecimal monto) {
+        if (pagoRepository.existsByFolioReservaIdAndTipoAndEstado(
+                reserva.getId(), Pago.DEPOSITO, Pago.COMPLETADO)) {
+            throw new BusinessException(
+                    "El deposito de esta reserva ya fue pagado",
+                    HttpStatus.CONFLICT, "DEPOSITO_YA_PAGADO");
+        }
+
+        if (pagoRepository.findFirstByFolioReservaIdAndEstadoInOrderByCreadoEnDesc(
+                reserva.getId(), ESTADOS_ABIERTOS).isPresent()) {
+            throw new BusinessException(
+                    "Ya existe un pago en revision para esta reserva. "
+                            + "Espera la confirmacion o anula el intento anterior.",
+                    HttpStatus.CONFLICT, "PAGO_EN_REVISION");
+        }
+
+        BigDecimal requerido = reserva.getDepositoRequerido().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal recibido = monto.setScale(2, RoundingMode.HALF_UP);
+
+        if (recibido.compareTo(requerido) != 0) {
+            throw new BusinessException(
+                    "El deposito debe ser exactamente " + requerido
+                            + " (50 % del total). Recibido: " + recibido,
+                    HttpStatus.BAD_REQUEST, "DEPOSITO_MONTO_INCORRECTO");
+        }
+    }
+
+    /** Estados de un pago que aun esperan resolucion. */
+    private static final java.util.Set<String> ESTADOS_ABIERTOS =
+            java.util.Set.of(Pago.PENDIENTE, Pago.EN_VERIFICACION);
+
     private void validarTipoPago(String tipo) {
         if (!Pago.DEPOSITO.equals(tipo) && !Pago.SALDO.equals(tipo)
                 && !Pago.REEMBOLSO.equals(tipo)) {
@@ -214,11 +277,27 @@ public class FolioService {
         if (Pago.REEMBOLSO.equals(tipo)) {
             return;
         }
-        if (monto.compareTo(saldoPendiente) > 0 && saldoPendiente.compareTo(BigDecimal.ZERO) > 0) {
+
+        // Los pagos abiertos (PENDIENTE/EN_VERIFICACION) no descuentan saldo
+        // hasta que se aprueban, pero si reservan parte del importe: si no se
+        // descuentan aqui, dos recepcionistas pueden registrar el mismo saldo
+        // dos veces y cobrar el doble.
+        BigDecimal enRevision = totalEnRevision(folio.getReserva().getId());
+        BigDecimal disponible = saldoPendiente.subtract(enRevision);
+
+        if (monto.compareTo(disponible) > 0 && disponible.compareTo(BigDecimal.ZERO) > 0) {
             throw new BusinessException(
-                    "El monto excede el saldo pendiente (" + saldoPendiente + ")",
+                    "El monto excede el saldo pendiente (" + disponible + ")",
                     HttpStatus.BAD_REQUEST, "MONTO_EXCEDE_SALDO");
         }
+    }
+
+    private BigDecimal totalEnRevision(Long reservaId) {
+        return pagoRepository.findByFolioReservaIdAndEstadoIn(reservaId, ESTADOS_ABIERTOS).stream()
+                .filter(p -> !Pago.REEMBOLSO.equals(p.getTipo()))
+                .map(Pago::getMonto)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -227,7 +306,8 @@ public class FolioService {
      */
     @Transactional
     public PagoDto aprobarPago(Long pagoId, AprobarPagoRequest request) {
-        Pago pago = pagoRepository.findById(pagoId)
+        // Lock pesimista: dos recepcionistas aprobando a la vez se serializan.
+        Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new BusinessException("Pago no encontrado",
                         HttpStatus.NOT_FOUND));
 
@@ -235,10 +315,27 @@ public class FolioService {
             return mapper.toDto(pago);
         }
 
-        if (!Pago.PENDIENTE.equals(pago.getEstado())
-                && !Pago.EN_VERIFICACION.equals(pago.getEstado())) {
+        if (!ESTADOS_ABIERTOS.contains(pago.getEstado())) {
             throw new BusinessException("El pago ya esta en estado terminal: " + pago.getEstado(),
                     HttpStatus.CONFLICT, "ESTADO_PAGO_INVALIDO");
+        }
+
+        Reserva reserva = pago.getFolio().getReserva();
+
+        // Al aprobar el deposito se vuelve a comprobar el estado de la reserva:
+        // pudo cancelarse por expiracion mientras el pago esperaba revision.
+        if (Pago.DEPOSITO.equals(pago.getTipo())) {
+            if (EstadoReserva.CANCELADA.equals(reserva.getEstado())) {
+                throw new BusinessException(
+                        "La reserva expiro o fue cancelada: el deposito ya no aplica",
+                        HttpStatus.CONFLICT, "RESERVA_CANCELADA");
+            }
+            if (pagoRepository.existsByFolioReservaIdAndTipoAndEstado(
+                    reserva.getId(), Pago.DEPOSITO, Pago.COMPLETADO)) {
+                throw new BusinessException(
+                        "La reserva ya tiene un deposito aprobado",
+                        HttpStatus.CONFLICT, "DEPOSITO_YA_PAGADO");
+            }
         }
 
         String anterior = pago.getEstado();
@@ -253,7 +350,6 @@ public class FolioService {
         registrarEvento(pago, anterior, Pago.COMPLETADO, "PAGO_APROBADO");
 
         // Si es el deposito, la reserva se confirma automaticamente.
-        Reserva reserva = pago.getFolio().getReserva();
         if (Pago.DEPOSITO.equals(pago.getTipo())
                 && EstadoReserva.PENDIENTE.equals(reserva.getEstado())) {
             reserva.setEstado(EstadoReserva.CONFIRMADA);
@@ -261,12 +357,14 @@ public class FolioService {
             reservaRepository.save(reserva);
         }
 
+        notificacionService.notificarPagoConfirmado(pago);
+
         return mapper.toDto(pago);
     }
 
     @Transactional
     public PagoDto rechazarPago(Long pagoId, RechazarPagoRequest request) {
-        Pago pago = pagoRepository.findById(pagoId)
+        Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new BusinessException("Pago no encontrado",
                         HttpStatus.NOT_FOUND));
 
@@ -284,6 +382,8 @@ public class FolioService {
         pagoRepository.save(pago);
 
         registrarEvento(pago, anterior, Pago.RECHAZADO, request.motivo());
+
+        notificacionService.notificarPagoRechazado(pago);
 
         return mapper.toDto(pago);
     }
