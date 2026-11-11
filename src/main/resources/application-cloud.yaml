@@ -12,7 +12,9 @@
 
 spring:
   datasource:
-    url: ${JDBC_DATABASE_URL:${DATABASE_URL}}
+    # La URL la inyecta pe.agrocorp.hotel.config.DatabaseUrl como propiedad
+    # del sistema a partir de DATABASE_URL. No se declara aqui para no
+    # producir un literal "${...}" si la variable falta.
     username: ${DB_USER:}
     password: ${DB_PASSWORD:}
     hikari:

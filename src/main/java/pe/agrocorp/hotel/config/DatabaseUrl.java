@@ -28,7 +28,17 @@ public final class DatabaseUrl {
         }
 
         String databaseUrl = System.getenv(ORIGEN);
+
+        // Sin DATABASE_URL, se dejan las variables sueltas. Si tampoco hay,
+        // el error de Spring sera explicito en vez de mostrar ${...}.
         if (databaseUrl == null || databaseUrl.isBlank()) {
+            return;
+        }
+
+        // Render a veces entrega el literal sin sustituir; se ignora.
+        if (databaseUrl.startsWith("${")) {
+            System.err.println("[DatabaseUrl] DATABASE_URL no fue sustituida por el "
+                    + "proveedor. Revisa que el servicio tenga la variable enlazada.");
             return;
         }
 
