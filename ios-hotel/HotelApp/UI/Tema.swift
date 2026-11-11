@@ -16,6 +16,13 @@ enum Tema {
     static let texto = Color(red: 0.09, green: 0.11, blue: 0.13)
     static let textoSecundario = Color(red: 0.42, green: 0.45, blue: 0.48)
 
+    // Paleta clara del login (estilo neumórfico).
+    static let tinta = Color(red: 0.07, green: 0.10, blue: 0.20)
+    static let tintaSuave = Color(red: 0.42, green: 0.47, blue: 0.58)
+    static let tintaFondo = Color(red: 0.93, green: 0.96, blue: 0.99)
+    /// Azul de acento del login (más luminoso que el de marca).
+    static let azulSuave = Color(red: 0.20, green: 0.42, blue: 0.95)
+
     static let exito = Color(red: 0.02, green: 0.47, blue: 0.34)
     static let alerta = Color(red: 0.78, green: 0.45, blue: 0.03)
     static let peligro = Color(red: 0.72, green: 0.14, blue: 0.14)

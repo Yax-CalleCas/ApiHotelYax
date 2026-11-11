@@ -52,11 +52,29 @@ enum SocialAuthManager {
         FirebaseApp.app() != nil
     }
 
+    /// ¿Hay un App ID real de Facebook en el Info.plist?
+    ///
+    /// Sin esto, `LoginManager.logIn` lanza una excepción de Objective-C
+    /// (`App ID not found`) que **termina la app**: Swift no la puede capturar
+    /// con `try/catch`. Se comprueba antes de tocar el SDK.
+    static var facebookConfigurado: Bool {
+        guard let appID = Bundle.main.object(
+            forInfoDictionaryKey: "FacebookAppID") as? String else {
+            return false
+        }
+
+        let limpio = appID.trimmingCharacters(in: .whitespaces)
+        return !limpio.isEmpty && !limpio.hasPrefix("PON_AQUI")
+    }
+
     // MARK: - Facebook
 
     /// Abre la pantalla real de Facebook y devuelve la credencial de Firebase.
     static func entrarConFacebook() async throws -> Credencial {
         guard FirebaseApp.app() != nil else { throw ErrorSocial.noConfigurado }
+
+        // Sin App ID el SDK aborta el proceso: se corta antes.
+        guard facebookConfigurado else { throw ErrorSocial.noConfigurado }
 
         let tokenFacebook = try await pedirTokenFacebook()
 

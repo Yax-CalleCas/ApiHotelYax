@@ -3,8 +3,9 @@ import UIKit
 
 /// Login de la app.
 ///
-/// - Cabecera con degradado de marca.
-/// - Tarjeta flotante con el formulario.
+/// Diseño claro con relieve suave: fondo degradado, plato del logo con
+/// sombras y campos tipo tarjeta flotante.
+///
 /// - Acceso social real (Facebook) y Apple visual.
 /// - "Recordarme" guarda solo el correo; la contraseña nunca se almacena.
 /// - Face ID desbloquea el JWT del Keychain.
@@ -39,12 +40,53 @@ struct LoginView: View {
     private var bloqueado: Bool { segundosBloqueo > 0 }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            cabecera
-            contenido
+        ZStack {
+            fondo
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    logo
+
+                    Text("Bienvenido de nuevo")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(Tema.tinta)
+                        .padding(.top, 22)
+
+                    Text("INICIA SESIÓN PARA CONTINUAR")
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(2.2)
+                        .foregroundStyle(Tema.tintaSuave)
+                        .padding(.top, 5)
+
+                    formulario
+                        .padding(.top, 26)
+
+                    divisor
+                        .padding(.top, 24)
+
+                    filaSocial
+                        .padding(.top, 16)
+
+                    enlaces
+                        .padding(.top, 22)
+
+                    if let avisoVinculacion {
+                        Aviso(tipo: .alerta,
+                              titulo: "Vinculación requerida",
+                              mensaje: avisoVinculacion)
+                            .padding(.top, 16)
+                    }
+
+                    pie
+                        .padding(.top, 26)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 28)
+                .padding(.bottom, 30)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
-        .background(Color(red: 0.96, green: 0.97, blue: 0.98).ignoresSafeArea())
-        .scrollDismissesKeyboard(.interactively)
+        .background(Tema.tintaFondo.ignoresSafeArea())
         .onAppear {
             if let guardado = CredencialesRecordadas.email, email.isEmpty {
                 email = guardado
@@ -60,80 +102,74 @@ struct LoginView: View {
         .onDisappear { detenerTemporizador() }
     }
 
-    // MARK: - Cabecera
+    // MARK: - Fondo
 
-    private var cabecera: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(.white.opacity(0.12))
-                    .frame(width: 62, height: 62)
-
-                Image(systemName: "building.2.fill")
-                    .font(.system(size: 27))
-                    .foregroundStyle(.white)
-            }
-
-            Text("Hotel PMS")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .tracking(-0.5)
-
-            Text("Tu estadía, en tu bolsillo")
-                .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.7))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 52)
-        .padding(.bottom, 78)
-        .background(
+    /// Degradado claro con círculos difusos: la base del estilo neumórfico.
+    private var fondo: some View {
+        ZStack {
             LinearGradient(
-                colors: [
-                    Color(red: 0.012, green: 0.11, blue: 0.2),
-                    Tema.azul,
-                    Color(red: 0.06, green: 0.35, blue: 0.55)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing)
-                .ignoresSafeArea(edges: .top)
-        )
-    }
+                colors: [Color(red: 0.95, green: 0.97, blue: 0.99),
+                         Color(red: 0.89, green: 0.93, blue: 0.98)],
+                startPoint: .top,
+                endPoint: .bottom)
 
-    // MARK: - Contenido
+            Circle()
+                .fill(Color(red: 0.72, green: 0.82, blue: 0.98).opacity(0.55))
+                .frame(width: 300, height: 300)
+                .blur(radius: 70)
+                .offset(x: -150, y: -330)
 
-    private var contenido: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                tarjeta
+            Circle()
+                .fill(Color(red: 0.78, green: 0.86, blue: 1.0).opacity(0.6))
+                .frame(width: 260, height: 260)
+                .blur(radius: 60)
+                .offset(x: 160, y: -60)
 
-                if let avisoVinculacion {
-                    Aviso(tipo: .alerta,
-                          titulo: "Vinculación requerida",
-                          mensaje: avisoVinculacion)
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 196)
-            .padding(.bottom, 28)
+            Circle()
+                .fill(Color.white.opacity(0.85))
+                .frame(width: 340, height: 340)
+                .blur(radius: 70)
+                .offset(x: 120, y: 380)
         }
+        .ignoresSafeArea()
     }
 
-    private var tarjeta: some View {
-        VStack(spacing: 12) {
-            botonSocial(titulo: "Continuar con Apple",
-                        icono: "apple.logo",
-                        fondo: Color(red: 0.07, green: 0.07, blue: 0.08),
-                        proveedor: "APPLE",
-                        disponible: false)
+    // MARK: - Logo
 
-            botonSocial(titulo: "Continuar con Facebook",
-                        icono: "f.circle.fill",
-                        fondo: Color(red: 0.094, green: 0.467, blue: 0.949),
-                        proveedor: "FACEBOOK",
-                        disponible: true)
+    private var logo: some View {
+        ZStack {
+            // Plato exterior con brillo: da la sensación de relieve.
+            RoundedRectangle(cornerRadius: 34, style: .continuous)
+                .fill(.white)
+                .frame(width: 128, height: 128)
+                .shadow(color: Color(red: 0.55, green: 0.66, blue: 0.85).opacity(0.35),
+                        radius: 18, x: 0, y: 10)
+                .shadow(color: Color.white.opacity(0.9), radius: 6, x: -4, y: -4)
 
-            divisor
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.98, green: 0.99, blue: 1.0),
+                                 Color(red: 0.88, green: 0.93, blue: 0.99)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing))
+                .frame(width: 108, height: 108)
 
+            Image(systemName: "building.2.fill")
+                .font(.system(size: 44, weight: .medium))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [Tema.azul, Color(red: 0.22, green: 0.45, blue: 0.95)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing))
+        }
+        .padding(.top, 12)
+    }
+
+    // MARK: - Formulario
+
+    private var formulario: some View {
+        VStack(spacing: 14) {
             campoEmail
             campoPassword
 
@@ -142,14 +178,32 @@ struct LoginView: View {
                     recordarme.toggle()
                     CredencialesRecordadas.activo = recordarme
                 } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: recordarme
-                              ? "checkmark.square.fill" : "square")
-                            .font(.system(size: 15))
-                            .foregroundStyle(recordarme ? Tema.azul : Tema.textoSecundario)
+                    HStack(spacing: 9) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(recordarme
+                                      ? AnyShapeStyle(LinearGradient(
+                                            colors: [Color(red: 0.20, green: 0.42, blue: 0.95),
+                                                     Color(red: 0.36, green: 0.33, blue: 0.92)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing))
+                                      : AnyShapeStyle(Color.white))
+                                .frame(width: 24, height: 24)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(Color(red: 0.80, green: 0.86, blue: 0.95),
+                                                lineWidth: 1))
+
+                            if recordarme {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .heavy))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+
                         Text("Recordarme")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Tema.texto)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Tema.tinta)
                     }
                 }
                 .buttonStyle(.plain)
@@ -161,9 +215,9 @@ struct LoginView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "faceid").font(.system(size: 14))
-                        Text("Face ID").font(.system(size: 13, weight: .medium))
+                        Text("Face ID").font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(Tema.azul)
+                    .foregroundStyle(Color(red: 0.20, green: 0.42, blue: 0.95))
                 }
                 .buttonStyle(.plain)
                 .disabled(sesion.cargando || bloqueado)
@@ -175,26 +229,21 @@ struct LoginView: View {
             }
 
             botonEntrar
-
-            Button {
-                mostrarRegistro = true
-            } label: {
-                HStack(spacing: 4) {
-                    Text("¿No tienes cuenta?")
-                        .foregroundStyle(Tema.textoSecundario)
-                    Text("Regístrate")
-                        .foregroundStyle(Tema.azul)
-                        .fontWeight(.semibold)
-                }
-                .font(.system(size: 13))
-            }
-            .padding(.top, 4)
+                .padding(.top, 4)
         }
-        .padding(20)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color(red: 0.02, green: 0.11, blue: 0.2).opacity(0.13),
-                radius: 26, y: 10)
+    }
+
+    /// Contenedor con relieve: sombra exterior + brillo interior.
+    private func campoRelieve<Contenido: View>(@ViewBuilder _ contenido: () -> Contenido) -> some View {
+        contenido()
+            .padding(.horizontal, 16)
+            .frame(height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white)
+                    .shadow(color: Color(red: 0.60, green: 0.70, blue: 0.86).opacity(0.30),
+                            radius: 10, x: 0, y: 6)
+                    .shadow(color: .white, radius: 4, x: -3, y: -3))
     }
 
     private var botonEntrar: some View {
@@ -206,34 +255,78 @@ struct LoginView: View {
                 if sesion.cargando {
                     ProgressView().tint(.white)
                 } else if bloqueado {
-                    Image(systemName: "lock.fill").font(.system(size: 13))
+                    Image(systemName: "lock.fill").font(.system(size: 14))
                 }
+
                 Text(tituloBoton)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
+
+                Spacer()
+
+                if !sesion.cargando && !bloqueado {
+                    ZStack {
+                        Circle()
+                            .fill(.white.opacity(0.18))
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 13, weight: .bold))
+                    }
+                }
             }
+            .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 58)
             .background(
-                LinearGradient(colors: [Tema.azul, Color(red: 0.02, green: 0.2, blue: 0.36)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
+                LinearGradient(
+                    colors: [Color(red: 0.13, green: 0.35, blue: 0.96),
+                             Color(red: 0.30, green: 0.30, blue: 0.93)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing))
             .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: Tema.azul.opacity(0.28), radius: 10, y: 4)
-            .opacity((!formularioValido || bloqueado) ? 0.5 : 1)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Color(red: 0.20, green: 0.35, blue: 0.90).opacity(0.38),
+                    radius: 14, y: 8)
+            .opacity((!formularioValido || bloqueado) ? 0.55 : 1)
         }
         .disabled(!formularioValido || bloqueado || sesion.cargando)
     }
 
-    private var tituloBoton: String {
-        if bloqueado { return "Bloqueado · \(formatear(segundosBloqueo))" }
-        return sesion.cargando ? "Entrando..." : "Iniciar sesión"
+    // MARK: - Social y enlaces
+
+    private var divisor: some View {
+        HStack(spacing: 12) {
+            Rectangle()
+                .fill(Color(red: 0.78, green: 0.85, blue: 0.94))
+                .frame(height: 1)
+
+            Text("O CONTINÚA CON")
+                .font(.system(size: 9, weight: .semibold))
+                .tracking(1.6)
+                .foregroundStyle(Tema.tintaSuave)
+                .fixedSize()
+
+            Rectangle()
+                .fill(Color(red: 0.78, green: 0.85, blue: 0.94))
+                .frame(height: 1)
+        }
     }
 
-    // MARK: - Botones sociales
+    private var filaSocial: some View {
+        HStack(spacing: 14) {
+            botonIconoSocial(sistema: "apple.logo",
+                             proveedor: "APPLE",
+                             disponible: false,
+                             color: Color(red: 0.10, green: 0.11, blue: 0.13))
 
-    private func botonSocial(titulo: String, icono: String, fondo: Color,
-                             proveedor: String, disponible: Bool) -> some View {
+            botonIconoSocial(sistema: "f.circle.fill",
+                             proveedor: "FACEBOOK",
+                             disponible: true,
+                             color: Color(red: 0.10, green: 0.47, blue: 0.95))
+        }
+    }
+
+    private func botonIconoSocial(sistema: String, proveedor: String,
+                                  disponible: Bool, color: Color) -> some View {
         Button {
             guard disponible else {
                 error = "El acceso con Apple estará disponible próximamente."
@@ -242,75 +335,108 @@ struct LoginView: View {
             avisoVinculacion = nil
             error = nil
 
-            if proveedor == "FACEBOOK" && SocialAuthManager.configurado {
+            // Sin App ID real el SDK de Facebook aborta el proceso, así que se
+            // avisa al usuario en lugar de abrir el flujo.
+            if proveedor == "FACEBOOK" {
+                guard SocialAuthManager.facebookConfigurado else {
+                    error = "El acceso con Facebook aún no está configurado."
+                    return
+                }
                 Task { await entrarFacebookReal() }
             } else {
                 proveedorActivo = proveedor
                 mostrandoSelector = true
             }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icono)
-                    .font(.system(size: 17, weight: .medium))
-                Text(titulo)
-                    .font(.system(size: 15, weight: .semibold))
-                Spacer()
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.white)
+                    .frame(width: 76, height: 62)
+                    .shadow(color: Color(red: 0.60, green: 0.70, blue: 0.86).opacity(0.30),
+                            radius: 10, x: 0, y: 6)
+                    .shadow(color: .white, radius: 4, x: -3, y: -3)
+
                 if proveedorActivo == proveedor && sesion.cargando {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(color)
+                } else {
+                    Image(systemName: sistema)
+                        .font(.system(size: 26))
+                        .foregroundStyle(color)
                 }
             }
-            .padding(.horizontal, 16)
-            .frame(height: 50)
-            .frame(maxWidth: .infinity)
-            .background(fondo)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .opacity(disponible ? 1 : 0.45)
         }
         .disabled(sesion.cargando || bloqueado)
     }
 
-    private var divisor: some View {
-        HStack(spacing: 10) {
-            Rectangle().fill(Color.black.opacity(0.07)).frame(height: 1)
-            Text("o con tu correo")
-                .font(.system(size: 11))
-                .foregroundStyle(Tema.textoSecundario)
-                .fixedSize()
-            Rectangle().fill(Color.black.opacity(0.07)).frame(height: 1)
+    private var enlaces: some View {
+        HStack {
+            Button {
+                mostrarRegistro = true
+            } label: {
+                Text("Crear cuenta")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Tema.tintaSuave)
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Text("¿Olvidaste tu contraseña?")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Tema.azulSuave)
         }
-        .padding(.vertical, 4)
+    }
+
+    private var pie: some View {
+        VStack(spacing: 6) {
+            Text("RECEPCIÓN · HOUSEKEEPING · ADMINISTRACIÓN")
+                .font(.system(size: 8, weight: .medium))
+                .tracking(1.1)
+                .foregroundStyle(Tema.tintaSuave.opacity(0.7))
+                .multilineTextAlignment(.center)
+
+            Text("Hotel PMS · \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
+                .font(.system(size: 9))
+                .foregroundStyle(Tema.tintaSuave.opacity(0.55))
+        }
+    }
+
+    private var tituloBoton: String {
+        if bloqueado { return "Bloqueado · \(formatear(segundosBloqueo))" }
+        return sesion.cargando ? "Entrando..." : "Iniciar sesión"
     }
 
     // MARK: - Campos
 
     private var campoEmail: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Correo electrónico")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Tema.textoSecundario)
+            campoRelieve {
+                HStack(spacing: 12) {
+                    Image(systemName: "person")
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(Tema.tintaSuave)
 
-            HStack(spacing: 8) {
-                Image(systemName: "envelope.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Tema.azul.opacity(0.7))
-
-                TextField("tucorreo@ejemplo.com", text: $email)
-                    .font(.system(size: 15))
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($foco, equals: .email)
-                    .submitLabel(.next)
-                    .onSubmit { foco = .password }
+                    TextField("Correo o usuario", text: $email)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Tema.tinta)
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($foco, equals: .email)
+                        .submitLabel(.next)
+                        .onSubmit { foco = .password }
+                }
             }
-            .padding(13)
-            .background(Color(red: 0.96, green: 0.97, blue: 0.98))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(bordeColor(errorEmail), lineWidth: errorEmail == nil ? 1 : 1.5))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(errorEmail == nil
+                            ? Color(red: 0.82, green: 0.88, blue: 0.96)
+                            : Tema.peligro,
+                            lineWidth: errorEmail == nil ? 1 : 1.5))
+            .contentShape(Rectangle())
+            .onTapGesture { foco = .email }
 
             if let errorEmail { textoError(errorEmail) }
         }
@@ -318,51 +444,47 @@ struct LoginView: View {
 
     private var campoPassword: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Contraseña")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Tema.textoSecundario)
+            campoRelieve {
+                HStack(spacing: 12) {
+                    Image(systemName: "lock")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Tema.tintaSuave)
 
-            HStack(spacing: 8) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Tema.azul.opacity(0.7))
+                    Group {
+                        if mostrarPassword {
+                            TextField("Contraseña", text: $password)
+                                .textContentType(.password)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .focused($foco, equals: .password)
+                        } else {
+                            SecureField("Contraseña", text: $password)
+                                .textContentType(.password)
+                                .focused($foco, equals: .password)
+                        }
+                    }
+                    .font(.system(size: 15))
+                    .foregroundStyle(Tema.tinta)
 
-                if mostrarPassword {
-                    TextField("••••••••", text: $password)
-                        .font(.system(size: 15))
-                        .textContentType(.password)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($foco, equals: .password)
-                } else {
-                    SecureField("••••••••", text: $password)
-                        .font(.system(size: 15))
-                        .textContentType(.password)
-                        .focused($foco, equals: .password)
+                    Button {
+                        mostrarPassword.toggle()
+                    } label: {
+                        Image(systemName: mostrarPassword ? "eye" : "eye.slash")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Tema.tintaSuave)
+                    }
+                    .buttonStyle(.plain)
                 }
-
-                Button {
-                    mostrarPassword.toggle()
-                } label: {
-                    Image(systemName: mostrarPassword ? "eye.slash.fill" : "eye.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Tema.textoSecundario)
-                }
-                .buttonStyle(.plain)
             }
-            .padding(13)
-            .background(Color(red: 0.96, green: 0.97, blue: 0.98))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(bordeColor(errorPassword), lineWidth: errorPassword == nil ? 1 : 1.5))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(errorPassword == nil
+                            ? Color(red: 0.82, green: 0.88, blue: 0.96)
+                            : Tema.peligro,
+                            lineWidth: errorPassword == nil ? 1 : 1.5))
 
             if let errorPassword { textoError(errorPassword) }
         }
-    }
-
-    private func bordeColor(_ errorCampo: String?) -> Color {
-        errorCampo == nil ? Color.black.opacity(0.05) : Tema.peligro
     }
 
     private func textoError(_ mensaje: String) -> some View {
