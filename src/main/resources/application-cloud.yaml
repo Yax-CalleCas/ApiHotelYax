@@ -1,20 +1,20 @@
 # Perfil para despliegue en la nube (Render, Railway, Fly.io).
 #
-# Variables de entorno que hay que definir en el panel del proveedor:
-#   JDBC_DATABASE_URL  jdbc:postgresql://host:5432/base?sslmode=require
-#   DB_USER            usuario de la base
-#   DB_PASSWORD        contrasena de la base
-#   JWT_SECRET         cadena de al menos 32 caracteres
-#   APP_CORS_ORIGINS   dominios permitidos, separados por coma
+# Variables de entorno que define el proveedor:
+#   PORT           puerto dinamico (Render)
+#   DATABASE_URL   postgres://usuario:clave@host:5432/base
+#                  Se traduce a JDBC automaticamente en el arranque
+#                  (ver pe.agrocorp.hotel.config.DatabaseUrl).
 #
-# Nota: DATABASE_URL de Render usa el esquema postgres://, que no es JDBC.
-# Por eso se usa JDBC_DATABASE_URL, que se construye a mano en el panel.
+# Variables que hay que definir a mano:
+#   JWT_SECRET       cadena de al menos 32 caracteres
+#   APP_CORS_ORIGINS dominios permitidos, separados por coma
 
 spring:
   datasource:
-    url: ${JDBC_DATABASE_URL}
-    username: ${DB_USER}
-    password: ${DB_PASSWORD}
+    url: ${JDBC_DATABASE_URL:${DATABASE_URL}}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2

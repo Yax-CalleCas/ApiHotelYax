@@ -10,6 +10,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
+    region: oregon
     healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -18,20 +19,10 @@ services:
         generateValue: true
       - key: APP_SEED_ENABLED
         value: "true"
+      # CORS: el frontend Angular y la app iOS. Comodín por ahora;
+      # restringir al dominio real antes de produccion.
       - key: APP_CORS_ORIGINS
-        value: "https://hotel-pms-api.onrender.com"
-      - key: JDBC_DATABASE_URL
-        fromDatabase:
-          name: hotel-pms-db
-          property: connectionString
-      - key: DB_USER
-        fromDatabase:
-          name: hotel-pms-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: hotel-pms-db
-          property: password
+        value: "*"
       - key: FIREBASE_CREDENTIALS
         sync: false
       - key: FIREBASE_PROJECT_ID

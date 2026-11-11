@@ -1,30 +1,43 @@
 # Imagen de despliegue para Render / Railway / Fly.io.
-# Java 25 segun pom.xml (java.version=25).
+# El proyecto exige Java 25 (pom.xml -> java.version=25).
 
+# ---------- Etapa 1: construccion ----------
 FROM eclipse-temurin:25-jdk AS build
+
+# Maven explicito: el wrapper del repo no incluye el .jar y en un contenedor
+# limpio no hay con que descargarlo.
+ARG MAVEN_VERSION=3.9.9
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -fsSL "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+       | tar -xz -C /opt \
+    && ln -s "/opt/apache-maven-${MAVEN_VERSION}/bin/mvn" /usr/local/bin/mvn \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Cache de dependencias
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
+# Capa de dependencias: solo cambia si cambia el pom.
+COPY pom.xml ./
+RUN mvn -B -q dependency:go-offline
 
-# Codigo y empaquetado
+# Codigo y empaquetado.
 COPY src/ src/
-RUN ./mvnw -q clean package -DskipTests
+RUN mvn -B -q clean package -DskipTests
 
-# ---- Runtime ----
+# ---------- Etapa 2: ejecucion ----------
 FROM eclipse-temurin:25-jre
+
 WORKDIR /app
 
-# Render inyecta PORT; el perfil "cloud" lee la configuracion.
-ENV SPRING_PROFILES_ACTIVE=cloud
+# Render inyecta PORT. El perfil "cloud" lee la configuracion.
+ENV SPRING_PROFILES_ACTIVE=cloud \
+    JAVA_OPTS="-XX:MaxRAMPercentage=75 -Djava.security.egd=file:/dev/./urandom"
 
+# Usuario sin privilegios.
+RUN useradd -r -u 1001 -m appuser
 COPY --from=build /app/target/*.jar app.jar
+RUN chown -R appuser:appuser /app
+USER appuser
 
 EXPOSE 8082
 
-ENTRYPOINT ["sh", "-c", "java \
-  -XX:MaxRAMPercentage=75 \
-  -Djava.security.egd=file:/dev/./urandom \
-  -jar app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
