@@ -27,33 +27,46 @@ import { ImagenService } from '../../core/services/imagen.service';
       <img
         [src]="imagenHero()"
         alt=""
-        class="absolute inset-0 h-full w-full object-cover opacity-45"
+        class="absolute inset-0 h-full w-full object-cover opacity-40"
         aria-hidden="true"
       />
-      <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/80 to-ink-950/30" aria-hidden="true"></div>
-      <div class="absolute inset-0 opacity-25 surface-grid" aria-hidden="true"></div>
-      <div class="absolute -left-32 bottom-0 h-96 w-96 rounded-full bg-brand-600/20 blur-3xl" aria-hidden="true"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-ink-950/85 via-ink-950/70 to-ink-950/90" aria-hidden="true"></div>
 
-      <div class="relative mx-auto max-w-6xl px-6 py-16 sm:py-24">
-        <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-200">
-          3 sedes · Piura · Trujillo · Lima
-        </span>
-
-        <h1 class="mt-6 max-w-2xl !text-white font-display text-[38px] font-semibold leading-[1.05] tracking-tight sm:text-[52px]">
-          Tu descanso,<br />
-          <span class="text-brand-300">perfectamente gestionado.</span>
-        </h1>
-
-        <p class="mt-5 max-w-lg text-[14px] leading-relaxed text-brand-100/65">
-          Reserva directa con el mejor precio garantizado. Elige tu sede, mira cada
-          habitación en fotos y paga solo el 50 % para confirmar.
+      <div class="relative mx-auto max-w-3xl px-6 pb-14 pt-20 text-center sm:pb-16 sm:pt-28">
+        <p class="text-[10px] font-semibold uppercase tracking-[0.34em] text-gold-400">
+          Piura · Trujillo · Lima
         </p>
 
-        <!-- Buscador -->
-        <div class="mt-10 rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
-          <div class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <h1 class="mt-7 font-display text-[42px] font-normal leading-[1.08] tracking-tight text-white sm:text-[64px]">
+          Tu descanso,<br />
+          <em class="text-gold-400">perfectamente</em> gestionado
+        </h1>
+
+        <p class="mx-auto mt-6 max-w-xl text-[14px] leading-relaxed text-white/65">
+          Reserva directa con el mejor precio garantizado. Elige tu sede, descubre
+          cada habitación y confirma con el 50 % del total.
+        </p>
+
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <a href="#habitaciones"
+             class="inline-flex items-center gap-2 rounded-full bg-gold-500 px-7 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-950 transition hover:bg-gold-400">
+            Ver habitaciones
+          </a>
+          <a href="#sedes"
+             class="inline-flex items-center gap-2 rounded-full border border-white/25 px-7 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-white transition hover:border-white/60">
+            Nuestras sedes
+          </a>
+        </div>
+      </div>
+
+      <!-- Buscador superpuesto, como una barra flotante -->
+      <div class="relative mx-auto max-w-5xl px-6 pb-16">
+        <div class="rounded-2xl border border-white/10 bg-white/95 p-5 shadow-2xl backdrop-blur sm:p-6">
+          <div class="grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
             <div>
-              <label for="sede" class="label text-[11px]">Sede</label>
+              <label for="sede" class="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.18em] text-ink-500">
+                Sede
+              </label>
               <select id="sede" class="field" [ngModel]="sedeId" (ngModelChange)="cambiarSede($event)">
                 @for (sede of sedes(); track sede.id) {
                   <option [ngValue]="sede.id">{{ sede.nombre }}</option>
@@ -62,24 +75,27 @@ import { ImagenService } from '../../core/services/imagen.service';
             </div>
 
             <div>
-              <label for="checkIn" class="label text-[11px]">Entrada</label>
+              <label for="checkIn" class="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.18em] text-ink-500">
+                Entrada
+              </label>
               <input id="checkIn" type="date" class="field" [(ngModel)]="checkIn" [min]="hoy" />
             </div>
 
             <div>
-              <label for="checkOut" class="label text-[11px]">Salida</label>
+              <label for="checkOut" class="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.18em] text-ink-500">
+                Salida
+              </label>
               <input id="checkOut" type="date" class="field" [(ngModel)]="checkOut" [min]="checkIn" />
             </div>
 
-            <div class="flex items-end">
-              <button type="button" class="btn-primary w-full sm:w-auto" [disabled]="buscando()" (click)="buscar()">
-                @if (buscando()) {
-                  <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                } @else {
-                  🔍 Buscar
-                }
-              </button>
-            </div>
+            <button type="button" class="btn-dark w-full sm:w-auto" [disabled]="buscando()" (click)="buscar()">
+              @if (buscando()) {
+                <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                Buscando
+              } @else {
+                Buscar
+              }
+            </button>
           </div>
 
           @if (errorBusqueda()) {
@@ -90,7 +106,7 @@ import { ImagenService } from '../../core/services/imagen.service';
     </section>
 
     <!-- Sedes -->
-    <section id="sedes" class="container-page py-14">
+    <section id="sedes" class="container-page py-20">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p class="eyebrow">Nuestras sedes</p>
@@ -105,55 +121,113 @@ import { ImagenService } from '../../core/services/imagen.service';
       <div class="mt-7 grid gap-5 md:grid-cols-3">
         @for (sede of sedes(); track sede.id) {
           <article
-            class="group card card-hover overflow-hidden"
+            class="group card-editorial overflow-hidden"
             [class.ring-2]="sede.id === sedeId"
             [class.ring-brand-500]="sede.id === sedeId"
           >
             <button type="button" class="block w-full text-left" (click)="seleccionarSede(sede)">
-              <div class="relative h-44 overflow-hidden bg-gradient-to-br from-brand-100 to-brand-50">
+              <div class="relative h-52 overflow-hidden bg-ink-200">
                 @if (imagenSede(sede); as foto) {
                   <img
                     [src]="foto"
                     [alt]="sede.nombre"
                     loading="lazy"
-                    class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                   />
                 } @else {
-                  <div class="flex h-full items-center justify-center text-4xl">🏨</div>
+                  <div class="flex h-full items-center justify-center text-ink-400">
+                    <span class="text-[10px] uppercase tracking-[0.2em]">Sin foto</span>
+                  </div>
                 }
 
-                <span class="absolute left-3 top-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
+                <div class="absolute inset-0 bg-gradient-to-t from-ink-950/70 to-transparent"></div>
+
+                <span class="absolute left-4 top-4 rounded-full bg-ink-950/60 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur">
                   {{ sede.ciudad ?? sede.pais }}
                 </span>
 
                 @if (sede.id === sedeId) {
-                  <span class="absolute right-3 top-3 rounded-full bg-brand-600 px-2.5 py-1 text-[10px] font-bold text-white">
+                  <span class="absolute right-4 top-4 rounded-full bg-gold-500 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-ink-950">
                     Seleccionada
                   </span>
                 }
               </div>
 
-              <div class="p-5">
-                <h3 class="font-display text-[17px] font-semibold text-ink-900">{{ sede.nombre }}</h3>
-                <p class="mt-1 text-[12px] text-ink-500">
-                  📍 {{ sede.direccion ?? 'Dirección por confirmar' }}
+              <div class="p-6">
+                <h3 class="font-display text-[22px] font-normal text-ink-900">{{ sede.nombre }}</h3>
+                <p class="mt-1.5 text-[12px] text-ink-500">
+                  {{ sede.direccion ?? 'Dirección por confirmar' }}
                 </p>
                 @if (sede.telefono) {
-                  <p class="mt-1 text-[12px] text-ink-500">📞 {{ sede.telefono }}</p>
+                  <p class="mt-1 text-[12px] text-ink-500">{{ sede.telefono }}</p>
                 }
 
-                <div class="mt-4 flex items-center justify-between border-t border-ink-100 pt-3">
-                  <span class="text-[11px] text-ink-400">
+                <div class="mt-5 flex items-center justify-between border-t border-ink-100 pt-4">
+                  <span class="text-[10px] uppercase tracking-[0.1em] text-ink-400">
                     Check-in {{ sede.horaCheckIn.slice(0, 5) }} · Check-out {{ sede.horaCheckOut.slice(0, 5) }}
                   </span>
-                  <span class="text-[12px] font-semibold text-brand-700 group-hover:underline">
-                    Ver habitaciones →
+                  <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-900 group-hover:text-gold-600">
+                    Ver habitaciones
                   </span>
                 </div>
               </div>
             </button>
           </article>
         }
+      </div>
+    </section>
+
+    <!-- Nosotros -->
+    <section id="nosotros" class="bg-ink-950 py-20 text-white">
+      <div class="container-page grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+        <div class="relative">
+          @if (fotoNosotros(); as foto) {
+            <img [src]="foto" [alt]="nombreSedeActual()"
+                 class="h-[340px] w-full object-cover sm:h-[420px]" loading="lazy" />
+          } @else {
+            <div class="h-[340px] w-full bg-white/5 sm:h-[420px]"></div>
+          }
+          <div class="absolute -bottom-5 -right-5 hidden border border-gold-500/40 bg-ink-950 px-6 py-4 sm:block">
+            <p class="font-display text-[30px] leading-none text-gold-400">{{ sedes().length }}</p>
+            <p class="mt-1 text-[9px] uppercase tracking-[0.22em] text-white/45">Sedes</p>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-gold-400">Nosotros</p>
+
+          <h2 class="mt-5 font-display text-[34px] font-normal leading-tight text-white sm:text-[44px]">
+            Más que un hotel, un lugar<br class="hidden sm:block" />
+            donde cada detalle cuenta
+          </h2>
+
+          <p class="mt-6 text-[14px] leading-relaxed text-white/60">
+            Somos una cadena hotelera peruana con presencia en Piura, Trujillo y Lima.
+            Cada sede conserva su propio carácter, pero comparte la misma idea de
+            hospitalidad: espacios cuidados, atención cercana y la tranquilidad de
+            reservar directo, sin intermediarios.
+          </p>
+
+          <p class="mt-4 text-[14px] leading-relaxed text-white/60">
+            Reserva en minutos, confirma con el depósito del 50 % y recibe tu código
+            QR de check-in. Todo queda registrado en tu cuenta.
+          </p>
+
+          <div class="mt-10 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-3">
+            <div>
+              <p class="font-display text-[28px] leading-none text-gold-400">50 %</p>
+              <p class="mt-2 text-[10px] uppercase tracking-[0.16em] text-white/45">Depósito para confirmar</p>
+            </div>
+            <div>
+              <p class="font-display text-[28px] leading-none text-gold-400">24 h</p>
+              <p class="mt-2 text-[10px] uppercase tracking-[0.16em] text-white/45">Atención al huésped</p>
+            </div>
+            <div>
+              <p class="font-display text-[28px] leading-none text-gold-400">QR</p>
+              <p class="mt-2 text-[10px] uppercase tracking-[0.16em] text-white/45">Check-in digital</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -172,7 +246,7 @@ import { ImagenService } from '../../core/services/imagen.service';
               </p>
             </div>
             <button type="button" class="btn-ghost btn-sm" (click)="limpiarResultados()">
-              ✕ Quitar filtro
+              Quitar filtro
             </button>
           </div>
         </div>
@@ -180,7 +254,7 @@ import { ImagenService } from '../../core/services/imagen.service';
     }
 
     <!-- Habitaciones -->
-    <section id="habitaciones" class="container-page pb-14">
+    <section id="habitaciones" class="container-page py-20">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p class="eyebrow">Catálogo</p>
@@ -214,7 +288,7 @@ import { ImagenService } from '../../core/services/imagen.service';
       } @else if (habitaciones().length === 0) {
         <div class="mt-7">
           <app-empty-state
-            icono="🏨"
+            icono=""
             titulo="Aún no hay habitaciones publicadas"
             mensaje="Esta sede todavía no tiene categorías configuradas. Prueba con otra sede."
           />
@@ -222,7 +296,7 @@ import { ImagenService } from '../../core/services/imagen.service';
       } @else {
         <div class="mt-7 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           @for (item of habitaciones(); track item.categoriaId) {
-            <article class="card card-hover overflow-hidden">
+            <article class="card-editorial overflow-hidden">
               <div class="relative h-48 overflow-hidden bg-gradient-to-br from-brand-100 to-brand-50">
                 @if (fotoHabitacion(item); as foto) {
                   <img
@@ -239,9 +313,9 @@ import { ImagenService } from '../../core/services/imagen.service';
 
                 @if (item.habitacionesDisponibles !== null) {
                   <span
-                    class="absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur"
+                    class="absolute right-4 top-4 rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-[0.14em] backdrop-blur"
                     [class]="item.habitacionesDisponibles > 0
-                      ? 'bg-brand-600/90 text-white'
+                      ? 'bg-white/90 text-ink-950'
                       : 'bg-ink-950/75 text-white'"
                   >
                     @if (item.habitacionesDisponibles > 0) {
@@ -253,52 +327,44 @@ import { ImagenService } from '../../core/services/imagen.service';
                 }
               </div>
 
-              <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="font-display text-[18px] font-semibold text-ink-900">
-                    {{ item.categoriaNombre }}
-                  </h3>
-                </div>
+              <div class="p-6">
+                <h3 class="font-display text-[24px] font-normal leading-tight text-ink-950">
+                  {{ item.categoriaNombre }}
+                </h3>
 
-                <p class="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-ink-500">
+                <p class="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ink-500">
                   {{ item.descripcion ?? 'Habitación cómoda y equipada para tu descanso.' }}
                 </p>
 
-                <div class="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                  <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-600">
-                    👤 {{ item.capacidadAdultos }} adulto{{ item.capacidadAdultos === 1 ? '' : 's' }}
+                <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] uppercase tracking-[0.12em] text-ink-400">
+                  <span>
+                    {{ item.capacidadAdultos }} adulto{{ item.capacidadAdultos === 1 ? '' : 's' }}
                   </span>
                   @if (item.capacidadNinos > 0) {
-                    <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-600">
-                      🧒 {{ item.capacidadNinos }}
-                    </span>
+                    <span>{{ item.capacidadNinos }} niño{{ item.capacidadNinos === 1 ? '' : 's' }}</span>
                   }
-                  <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-600">
-                    🛏 {{ item.camas }} cama{{ item.camas === 1 ? '' : 's' }}
-                  </span>
+                  <span>{{ item.camas }} cama{{ item.camas === 1 ? '' : 's' }}</span>
                   @if (item.metrosCuadrados) {
-                    <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-600">
-                      📐 {{ item.metrosCuadrados }} m²
-                    </span>
+                    <span>{{ item.metrosCuadrados }} m²</span>
                   }
                 </div>
 
-                <div class="mt-4 flex items-end justify-between border-t border-ink-100 pt-4">
+                <div class="mt-5 flex items-end justify-between border-t border-ink-100 pt-5">
                   <div>
-                    <p class="text-[10px] uppercase tracking-wider text-ink-400">Desde</p>
-                    <p class="font-display text-[24px] font-semibold leading-none text-ink-900">
+                    <p class="text-[9px] uppercase tracking-[0.2em] text-ink-400">Desde</p>
+                    <p class="mt-1 font-display text-[28px] leading-none text-ink-950">
                       @if (item.precioDesde > 0) {
                         {{ item.precioDesde | soles }}
                       } @else {
                         Consultar
                       }
                     </p>
-                    <p class="text-[10px] text-ink-400">por noche</p>
+                    <p class="mt-1 text-[10px] text-ink-400">por noche</p>
                   </div>
 
                   <button
                     type="button"
-                    class="btn-primary btn-sm"
+                    class="btn-dark btn-sm"
                     [disabled]="item.habitacionesDisponibles === 0"
                     (click)="abrirReserva(item)"
                   >
@@ -313,13 +379,12 @@ import { ImagenService } from '../../core/services/imagen.service';
     </section>
 
     <!-- Características -->
-    <section class="container-page pb-16">
-      <div class="grid gap-4 sm:grid-cols-3">
+    <section class="container-page py-16">
+      <div class="grid gap-px overflow-hidden border border-ink-200 bg-ink-200 sm:grid-cols-3">
         @for (f of beneficios; track f.titulo) {
-          <div class="card p-6">
-            <span class="text-2xl">{{ f.icono }}</span>
-            <h3 class="mt-3 text-[14px] font-semibold text-ink-900">{{ f.titulo }}</h3>
-            <p class="mt-1.5 text-[12px] leading-relaxed text-ink-500">{{ f.detalle }}</p>
+          <div class="bg-white p-8">
+            <h3 class="font-display text-[22px] font-normal text-ink-950">{{ f.titulo }}</h3>
+            <p class="mt-2 text-[13px] leading-relaxed text-ink-500">{{ f.detalle }}</p>
           </div>
         }
       </div>
@@ -500,9 +565,9 @@ export class HomePage implements OnInit {
   });
 
   readonly beneficios = [
-    { icono: '🏨', titulo: '3 sedes', detalle: 'Piura, Trujillo y Lima con la misma calidad de servicio.' },
-    { icono: '🔒', titulo: 'Pago seguro', detalle: 'Depósito del 50 % con tarjeta o transferencia. Saldo al check-out.' },
-    { icono: '✨', titulo: 'Housekeeping verificado', detalle: 'Cada habitación se libera solo tras la inspección del supervisor.' },
+    { titulo: '3 sedes', detalle: 'Piura, Trujillo y Lima con la misma calidad de servicio.' },
+    { titulo: 'Pago seguro', detalle: 'Depósito del 50 % con tarjeta o transferencia. Saldo al check-out.' },
+    { titulo: 'Housekeeping verificado', detalle: 'Cada habitación se libera solo tras la inspección del supervisor.' },
   ];
 
   ngOnInit(): void {
@@ -646,6 +711,12 @@ export class HomePage implements OnInit {
     // otro dominio: hay que resolverlas o el navegador pediria al sitio web.
     return this.imagenes.urlAbsoluta(sede.imagenUrl) ?? this.fotoSedePorCiudad(sede);
   }
+
+  /** Foto de la seccion "Nosotros": la de la sede actual o la primera. */
+  readonly fotoNosotros = computed(() => {
+    const actual = this.sedes().find((s) => s.id === this.sedeId) ?? this.sedes()[0];
+    return actual ? this.imagenSede(actual) : null;
+  });
 
   private fotoSedePorCiudad(sede: Sede): string | null {
     const ciudad = (sede.ciudad ?? sede.nombre ?? '').toLowerCase();

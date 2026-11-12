@@ -11,42 +11,42 @@ import { RolPipe } from '../shared/pipes/formato.pipes';
   standalone: true,
   imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, ToastHostComponent, RolPipe],
   template: `
-    <div class="flex min-h-screen flex-col bg-ink-50">
-      <header class="sticky top-0 z-40 border-b border-ink-200/70 bg-white/85 backdrop-blur-xl">
-        <div class="container-page flex h-16 items-center justify-between gap-4">
-          <a routerLink="/" class="flex items-center gap-2.5">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-white">
-              🏨
+    <div class="flex min-h-screen flex-col bg-white">
+      <header class="sticky top-0 z-40 border-b border-ink-950/90 bg-ink-950">
+        <div class="container-page flex h-20 items-center justify-between gap-4">
+          <a routerLink="/" class="flex items-center gap-3">
+            <span class="flex h-10 w-10 items-center justify-center border border-gold-500/60 text-[13px] font-semibold tracking-[0.08em] text-gold-400">
+              HP
             </span>
             <span class="leading-none">
-              <span class="block font-display text-[15px] font-semibold text-ink-900">Hotel PMS</span>
-              <span class="mt-0.5 block text-[9px] font-bold uppercase tracking-[0.2em] text-brand-600">
-                Piura · Perú
+              <span class="block font-display text-[19px] font-normal tracking-wide text-white">Hotel PMS</span>
+              <span class="mt-1 block text-[8px] font-semibold uppercase tracking-[0.28em] text-gold-400">
+                Piura · Trujillo · Lima
               </span>
             </span>
           </a>
 
           <nav class="hidden items-center gap-1 md:flex">
-            <a routerLink="/" routerLinkActive="text-brand-800 bg-brand-50" [routerLinkActiveOptions]="{ exact: true }"
-               class="rounded-lg px-3 py-2 text-[13px] font-medium text-ink-600 transition hover:bg-ink-50">
+            <a routerLink="/" routerLinkActive="text-white" [routerLinkActiveOptions]="{ exact: true }"
+               class="rounded px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65 transition hover:text-white">
               Inicio
             </a>
             <a routerLink="/" fragment="sedes"
-               class="rounded-lg px-3 py-2 text-[13px] font-medium text-ink-600 transition hover:bg-ink-50">
+               class="rounded px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65 transition hover:text-white">
               Sedes
             </a>
             <a routerLink="/" fragment="habitaciones"
-               class="rounded-lg px-3 py-2 text-[13px] font-medium text-ink-600 transition hover:bg-ink-50">
+               class="rounded px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65 transition hover:text-white">
               Habitaciones
             </a>
             @if (auth.autenticado()) {
-              <a routerLink="/reservas" routerLinkActive="text-brand-800 bg-brand-50"
-                 class="rounded-lg px-3 py-2 text-[13px] font-medium text-ink-600 transition hover:bg-ink-50">
+              <a routerLink="/reservas" routerLinkActive="text-white"
+                 class="rounded px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/65 transition hover:text-white">
                 Mis reservas
               </a>
             }
             @if (auth.puedeOperar() || auth.esHousekeeping()) {
-              <a routerLink="/admin" class="rounded-lg px-3 py-2 text-[13px] font-medium text-brand-700 transition hover:bg-brand-50">
+              <a routerLink="/admin" class="rounded px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-400 transition hover:text-gold-300">
                 Panel
               </a>
             }
@@ -58,14 +58,14 @@ import { RolPipe } from '../shared/pipes/formato.pipes';
                 <span class="block max-w-40 truncate text-[12px] font-semibold text-ink-900">
                   {{ auth.usuario()?.nombre }}
                 </span>
-                <span class="block text-[9px] font-bold uppercase tracking-wider text-brand-700">
+                <span class="block text-[9px] font-bold uppercase tracking-[0.18em] text-gold-400">
                   {{ auth.roles()[0] | rol }}
                 </span>
               </span>
 
               <button
                 type="button"
-                class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-[12px] font-bold text-brand-900"
+                class="flex h-9 w-9 items-center justify-center rounded-full border border-gold-500/50 text-[11px] font-bold text-gold-400 transition hover:border-gold-400"
                 (click)="menuAbierto.set(!menuAbierto())"
               >
                 {{ auth.iniciales() }}
@@ -100,8 +100,10 @@ import { RolPipe } from '../shared/pipes/formato.pipes';
                 </div>
               }
             } @else {
-              <a routerLink="/auth/login" class="btn-ghost btn-sm">Iniciar sesión</a>
-              <a routerLink="/auth/registro" class="btn-primary btn-sm">Registrarse</a>
+              <a routerLink="/auth/login" class="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/70 transition hover:text-white">
+                Iniciar sesión
+              </a>
+              <a routerLink="/auth/registro" class="btn-gold btn-sm">Registrarse</a>
             }
           </div>
         </div>
@@ -111,10 +113,38 @@ import { RolPipe } from '../shared/pipes/formato.pipes';
         <router-outlet />
       </main>
 
-      <footer class="border-t border-ink-200/70 bg-white">
-        <div class="container-page flex flex-wrap items-center justify-between gap-3 py-6 text-[11px] text-ink-400">
-          <span>© {{ anio }} Hotel PMS · Piura, Trujillo y Lima</span>
-          <span>Sistema de gestión hotelera multi-sede</span>
+      <footer class="border-t border-ink-200 bg-ink-950">
+        <div class="container-page py-12">
+          <div class="flex flex-wrap items-start justify-between gap-8">
+            <div>
+              <p class="font-display text-[24px] font-normal tracking-wide text-white">Hotel PMS</p>
+              <p class="mt-2 max-w-xs text-[12px] leading-relaxed text-white/45">
+                Sistema de gestión hotelera multi-sede con reserva directa,
+                depósito del 50 % y check-in digital.
+              </p>
+            </div>
+
+            <div>
+              <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-gold-400">Sedes</p>
+              <p class="mt-3 text-[12px] leading-relaxed text-white/45">
+                Piura<br />Trujillo<br />Lima
+              </p>
+            </div>
+
+            <div>
+              <p class="text-[9px] font-bold uppercase tracking-[0.24em] text-gold-400">Reservas</p>
+              <p class="mt-3 text-[12px] leading-relaxed text-white/45">
+                Atención 24 horas<br />
+                Depósito del 50 %<br />
+                Cancelación flexible
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-[10px] uppercase tracking-[0.14em] text-white/30">
+            <span>© {{ anio }} Hotel PMS</span>
+            <span>Piura · Trujillo · Lima</span>
+          </div>
         </div>
       </footer>
     </div>
