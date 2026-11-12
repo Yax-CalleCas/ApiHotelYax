@@ -5,74 +5,174 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ApiError } from '../../core/models/api.models';
 
-/** Registro de cliente (los demás roles los crea el admin). */
+/**
+ * Registro de cliente (los demás roles los crea el admin).
+ *
+ * Validaciones alineadas con las anotaciones del backend (`AuthDtos`):
+ * si aquí se permite algo que el servidor rechaza, el usuario recibe un
+ * error genérico que no puede corregir.
+ */
 @Component({
   selector: 'app-registro-page',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   template: `
-    <div class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <a routerLink="/" class="mb-8 flex items-center gap-2 text-[13px] text-ink-500 hover:text-ink-800">
-        ← Volver al inicio
-      </a>
+    <div class="flex min-h-screen">
+      <!-- Franja de marca -->
+      <aside class="relative hidden w-[38%] overflow-hidden bg-ink-950 p-12 text-white lg:flex lg:flex-col">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(201,162,39,0.16),transparent_55%)]" aria-hidden="true"></div>
 
-      <h1 class="font-display text-[27px] font-semibold tracking-tight text-ink-900">Crea tu cuenta</h1>
-      <p class="mt-2 text-[13px] text-ink-500">
-        Reserva en nuestros hoteles de Piura, Trujillo y Lima.
-      </p>
-
-      <form class="mt-8 space-y-4" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
-        <div>
-          <label for="nombre" class="label">Nombre completo</label>
-          <input id="nombre" class="field" formControlName="nombre" autocomplete="name" placeholder="Juan Pérez" />
-          @if (invalido('nombre')) { <p class="hint-error">{{ mensajeError('nombre') }}</p> }
-        </div>
-
-        <div>
-          <label for="email" class="label">Correo electrónico</label>
-          <input id="email" type="email" class="field" formControlName="email" autocomplete="email" placeholder="tu@correo.com" />
-          @if (invalido('email')) { <p class="hint-error">{{ mensajeError('email') }}</p> }
-        </div>
-
-        <div>
-          <label for="telefono" class="label">Teléfono <span class="font-normal text-ink-400">(opcional)</span></label>
-          <input id="telefono" type="tel" class="field" formControlName="telefono" autocomplete="tel" placeholder="999 888 777" />
-        </div>
-
-        <div>
-          <label for="password" class="label">Contraseña</label>
-          <input id="password" type="password" class="field" formControlName="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" />
-          @if (invalido('password')) { <p class="hint-error">{{ mensajeError('password') }}</p> }
-        </div>
-
-        <div>
-          <label for="confirmar" class="label">Confirmar contraseña</label>
-          <input id="confirmar" type="password" class="field" formControlName="confirmar" autocomplete="new-password" />
-          @if (form.errors?.['noCoinciden'] && form.touched) {
-            <p class="hint-error">Las contraseñas no coinciden.</p>
-          }
-        </div>
-
-        @if (errorServidor()) {
-          <div class="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-[12px] text-danger-700">
-            {{ errorServidor() }}
+        <a routerLink="/" class="relative z-10 flex items-center gap-3.5">
+          <span class="flex h-11 w-11 items-center justify-center border border-gold-500/60 text-[13px] font-semibold tracking-[0.06em] text-gold-400">
+            HP
+          </span>
+          <div>
+            <p class="font-display text-[19px] leading-none tracking-wide">Hotel PMS</p>
+            <p class="mt-1.5 text-[9px] font-semibold uppercase tracking-[0.28em] text-gold-400">
+              Piura · Trujillo · Lima
+            </p>
           </div>
-        }
+        </a>
 
-        <button type="submit" class="btn-primary w-full" [disabled]="cargando()">
-          @if (cargando()) {
-            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-            Creando cuenta...
-          } @else {
-            Crear cuenta
-          }
-        </button>
+        <div class="relative z-10 mt-auto">
+          <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-gold-400">Reserva directa</p>
+          <h2 class="mt-5 font-display text-[36px] font-normal leading-[1.08] tracking-tight">
+            Tu cuenta,<br />
+            <em class="text-gold-400">tus reservas</em>
+          </h2>
+          <p class="mt-5 max-w-xs text-[13px] leading-relaxed text-white/55">
+            Historial, pagos y código QR de check-in siempre a mano.
+          </p>
+        </div>
+      </aside>
 
-        <p class="text-center text-[12px] text-ink-500">
-          ¿Ya tienes cuenta?
-          <a routerLink="/auth/login" class="font-semibold text-brand-700 hover:underline">Inicia sesión</a>
-        </p>
-      </form>
+      <!-- Formulario -->
+      <div class="flex flex-1 items-center justify-center bg-white px-6 py-14">
+        <div class="w-full max-w-[380px]">
+          <a routerLink="/" class="mb-8 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 transition hover:text-ink-900 lg:hidden">
+            Volver
+          </a>
+
+          <p class="text-[10px] font-bold uppercase tracking-[0.28em] text-gold-600">Nueva cuenta</p>
+          <h1 class="mt-4 font-display text-[34px] font-normal leading-tight tracking-tight text-ink-950">
+            Crea tu cuenta
+          </h1>
+          <p class="mt-2.5 text-[13px] text-ink-500">
+            Reserva en nuestros hoteles de Piura, Trujillo y Lima.
+          </p>
+
+          <form class="mt-9 space-y-5" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+            <div>
+              <label for="nombre" class="label">Nombre completo</label>
+              <input
+                id="nombre"
+                class="field"
+                [class.field-invalid]="invalido('nombre')"
+                formControlName="nombre"
+                autocomplete="name"
+                maxlength="100"
+                placeholder="Juan Pérez"
+                (blur)="marcarTocado('nombre')"
+              />
+              @if (invalido('nombre')) { <p class="hint-error">{{ mensajeError('nombre') }}</p> }
+            </div>
+
+            <div>
+              <label for="email" class="label">Correo electrónico</label>
+              <input
+                id="email"
+                type="email"
+                class="field"
+                [class.field-invalid]="invalido('email')"
+                formControlName="email"
+                autocomplete="email"
+                inputmode="email"
+                maxlength="150"
+                placeholder="tu@correo.com"
+                (blur)="marcarTocado('email')"
+              />
+              @if (invalido('email')) { <p class="hint-error">{{ mensajeError('email') }}</p> }
+            </div>
+
+            <div>
+              <label for="telefono" class="label">
+                Teléfono <span class="font-normal normal-case tracking-normal text-ink-400">(opcional)</span>
+              </label>
+              <input
+                id="telefono"
+                type="tel"
+                class="field"
+                [class.field-invalid]="invalido('telefono')"
+                formControlName="telefono"
+                autocomplete="tel"
+                inputmode="tel"
+                maxlength="30"
+                placeholder="999 888 777"
+                (blur)="marcarTocado('telefono')"
+              />
+              @if (invalido('telefono')) { <p class="hint-error">{{ mensajeError('telefono') }}</p> }
+            </div>
+
+            <div>
+              <div class="flex items-baseline justify-between">
+                <label for="password" class="label">Contraseña</label>
+                <span class="text-[10px] uppercase tracking-[0.1em] text-ink-400">Mínimo 8</span>
+              </div>
+              <input
+                id="password"
+                type="password"
+                class="field"
+                [class.field-invalid]="invalido('password')"
+                formControlName="password"
+                autocomplete="new-password"
+                maxlength="72"
+                placeholder="Crea una contraseña"
+                (blur)="marcarTocado('password')"
+              />
+              @if (invalido('password')) { <p class="hint-error">{{ mensajeError('password') }}</p> }
+            </div>
+
+            <div>
+              <label for="confirmar" class="label">Confirmar contraseña</label>
+              <input
+                id="confirmar"
+                type="password"
+                class="field"
+                [class.field-invalid]="noCoinciden()"
+                formControlName="confirmar"
+                autocomplete="new-password"
+                maxlength="72"
+                (blur)="marcarTocado('confirmar')"
+              />
+              @if (noCoinciden()) {
+                <p class="hint-error">Las contraseñas no coinciden.</p>
+              }
+            </div>
+
+            @if (errorServidor()) {
+              <div class="border-l-2 border-danger-500 bg-danger-50 px-4 py-3" role="alert">
+                <p class="text-[12px] leading-relaxed text-danger-700">{{ errorServidor() }}</p>
+              </div>
+            }
+
+            <button type="submit" class="btn-dark w-full !text-[11px]" [disabled]="cargando()">
+              @if (cargando()) {
+                <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                Creando cuenta
+              } @else {
+                Crear cuenta
+              }
+            </button>
+
+            <p class="text-center text-[12px] text-ink-500">
+              ¿Ya tienes cuenta?
+              <a routerLink="/auth/login" class="font-semibold text-ink-950 underline underline-offset-4 hover:text-gold-600">
+                Inicia sesión
+              </a>
+            </p>
+          </form>
+        </div>
+      </div>
     </div>
   `,
 })
@@ -85,12 +185,37 @@ export class RegistroPage {
   readonly cargando = signal(false);
   readonly errorServidor = signal('');
 
+  /** Mismo patrón que el backend: exige dominio con punto y TLD real. */
+  private static readonly PATRON_EMAIL =
+    /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+
+  /**
+   * Teléfono opcional: si viene, solo dígitos, espacios, guiones y el signo +.
+   * Evita que un texto libre llegue al backend.
+   */
+  private static readonly PATRON_TELEFONO = /^[+]?[0-9\s()-]{6,30}$/;
+
   readonly form = this.fb.nonNullable.group(
     {
-      nombre: ['', [Validators.required, Validators.minLength(3)]],
-      email: ['', [Validators.required, Validators.email]],
-      telefono: [''],
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      nombre: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(100),
+          Validators.pattern(/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/),
+        ],
+      ],
+      email: [
+        '',
+        [
+          Validators.required,
+          Validators.maxLength(150),
+          Validators.pattern(RegistroPage.PATRON_EMAIL),
+        ],
+      ],
+      telefono: ['', [Validators.pattern(RegistroPage.PATRON_TELEFONO)]],
+      password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
       confirmar: ['', [Validators.required]],
     },
     { validators: this.coinciden },
@@ -98,16 +223,41 @@ export class RegistroPage {
 
   invalido(campo: string): boolean {
     const control = this.form.get(campo);
-    return !!control && control.invalid && (control.touched || control.dirty);
+    return !!control && control.invalid && control.touched;
+  }
+
+  marcarTocado(campo: string): void {
+    this.form.get(campo)?.markAsTouched();
+  }
+
+  /**
+   * Solo se avisa si el usuario ya escribió la confirmación: antes de eso el
+   * mensaje aparecería mientras aún no hay nada que comparar.
+   */
+  noCoinciden(): boolean {
+    const confirmar = this.form.controls.confirmar;
+    return (
+      this.form.hasError('noCoinciden') &&
+      confirmar.touched &&
+      String(confirmar.value ?? '').length > 0
+    );
   }
 
   mensajeError(campo: string): string {
     const control = this.form.get(campo);
-    if (!control?.errors) return '';
-    if (control.errors['required']) return 'Este campo es obligatorio.';
-    if (control.errors['email']) return 'Ingresa un correo válido.';
-    if (control.errors['minlength']) {
-      return `Debe tener al menos ${control.errors['minlength'].requiredLength} caracteres.`;
+    const errores = control?.errors;
+    if (!errores) return '';
+
+    if (errores['required']) return 'Este campo es obligatorio.';
+    if (errores['existe']) return 'Ese correo ya tiene una cuenta. Inicia sesión.';
+    if (errores['pattern']) {
+      if (campo === 'email') return 'Ingresa un correo válido, por ejemplo nombre@hotel.com';
+      if (campo === 'telefono') return 'Usa solo números, por ejemplo 999 888 777';
+      if (campo === 'nombre') return 'El nombre solo admite letras, espacios y guiones.';
+    }
+    if (errores['maxlength']) return 'El texto es demasiado largo.';
+    if (errores['minlength']) {
+      return `Debe tener al menos ${errores['minlength'].requiredLength} caracteres.`;
     }
     return 'Valor inválido.';
   }
@@ -121,19 +271,39 @@ export class RegistroPage {
       return;
     }
 
-    const { nombre, email, telefono, password } = this.form.getRawValue();
+    const nombre = String(this.form.controls.nombre.value ?? '').trim().replace(/\s+/g, ' ');
+    const email = String(this.form.controls.email.value ?? '').trim().toLowerCase();
+    const telefono = String(this.form.controls.telefono.value ?? '').trim();
+    const password = this.form.controls.password.value;
+
     this.cargando.set(true);
 
-    this.auth.registrar({ nombre, email, password, telefono: telefono || undefined }).subscribe({
-      next: () => {
-        this.notify.exito('Cuenta creada. ¡Bienvenido!');
-        void this.router.navigate(['/']);
-      },
-      error: (err: { error?: ApiError }) => {
-        this.cargando.set(false);
-        this.errorServidor.set(err?.error?.message ?? 'No se pudo crear la cuenta.');
-      },
-    });
+    this.auth
+      .registrar({ nombre, email, password, telefono: telefono || undefined })
+      .subscribe({
+        next: () => {
+          this.notify.exito('Cuenta creada. ¡Bienvenido!');
+          void this.router.navigate(['/']);
+        },
+        error: (err: { status?: number; error?: ApiError }) => {
+          this.cargando.set(false);
+
+          if (err?.status === 0) {
+            this.errorServidor.set(
+              'No se pudo conectar con el servidor. Revisa tu conexión.',
+            );
+            return;
+          }
+
+          // 409 suele ser "el correo ya está registrado": se indica el campo.
+          if (err?.status === 409) {
+            this.form.controls.email.setErrors({ existe: true });
+            this.form.controls.email.markAsTouched();
+          }
+
+          this.errorServidor.set(err?.error?.message ?? 'No se pudo crear la cuenta.');
+        },
+      });
   }
 
   private coinciden(group: import('@angular/forms').AbstractControl) {
