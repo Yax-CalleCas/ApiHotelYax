@@ -173,8 +173,8 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
                   aria-label="Evolución de la ocupación diaria"
                 ><defs>
                     <linearGradient id="gradOcupacion" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
-                      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+                      <stop offset="0%" stop-color="#c9a227" stop-opacity="0.28" />
+                      <stop offset="100%" stop-color="#c9a227" stop-opacity="0" />
                     </linearGradient>
                   </defs>
 
@@ -188,7 +188,7 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
                   <path [attr.d]="areaOcupacion()" fill="url(#gradOcupacion)" />
                   <!-- Línea -->
                   <path [attr.d]="lineaOcupacion()" fill="none"
-                        stroke="#059669" stroke-width="2.5"
+                        stroke="#a8851c" stroke-width="2.5"
                         stroke-linejoin="round" stroke-linecap="round" />
                 </svg>
 
@@ -364,7 +364,7 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
         color: #d4af6a;
       }
       .kpi-icono svg { width: 1.05rem; height: 1.05rem; }
-      .kpi-icono-verde { background: #ecfdf5; color: #059669; }
+      .kpi-icono-verde { background: #fdf9ee; color: #a8851c; }
       .kpi-icono-ambar { background: #fef7e6; color: #b45309; }
 
       .kpi-valor {
@@ -376,7 +376,7 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
         color: #0b1220;
       }
       .kpi-valor-ambar { color: #b45309; }
-      .kpi-valor-verde { color: #047857; }
+      .kpi-valor-verde { color: #8a6a15; }
 
       .kpi-nota {
         margin: 0.4rem 0 0;
@@ -391,7 +391,7 @@ import { SolesPipe } from '../../shared/pipes/formato.pipes';
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #059669;
+        color: #a8851c;
         text-decoration: none;
       }
       .kpi-enlace:hover { text-decoration: underline; }
@@ -418,7 +418,7 @@ export class AdminDashboardPage implements OnInit {
   readonly altoGrafico = 200;
 
   /** Colores de la dona: verde, turquesa, ámbar y neutros. */
-  private readonly PALETA = ['#047857', '#10b981', '#6ee7b7', '#d4af6a', '#94a3b8', '#cbd5e1'];
+  private readonly PALETA = ['#8a6a15', '#c9a227', '#6ee7b7', '#d4af6a', '#94a3b8', '#cbd5e1'];
 
   ngOnInit(): void {
     this.inventario.sedes().subscribe((data) => {

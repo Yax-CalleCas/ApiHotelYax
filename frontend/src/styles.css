@@ -7,20 +7,21 @@
    ============================================================ */
 
 @theme {
-  /* Marca. El verde se conserva para el panel de gestión; la web pública usa
-     `--color-gold-*` como acento (referencia boutique). */
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-200: #a7f3d0;
-  --color-brand-300: #6ee7b7;
-  --color-brand-400: #34d399;
-  --color-brand-500: #10b981;
-  --color-brand-600: #059669;
-  --color-brand-700: #047857;
-  --color-brand-800: #065f46;
-  --color-brand-900: #064e3b;
-  --color-brand-950: #022c22;
-  --color-brand-975: #011e18;
+  /* Marca. Paleta unica negro + dorado para toda la web: portada publica y
+     panel de gestion comparten los mismos acentos. Los neutros `ink`
+     aportan el negro; el dorado marca lo accionable. */
+  --color-brand-50: #fdf9ee;
+  --color-brand-100: #faf0d7;
+  --color-brand-200: #f3e0ae;
+  --color-brand-300: #e9cb7d;
+  --color-brand-400: #dcb453;
+  --color-brand-500: #c9a227;
+  --color-brand-600: #a8851c;
+  --color-brand-700: #8a6a15;
+  --color-brand-800: #6b5212;
+  --color-brand-900: #4d3b0e;
+  --color-brand-950: #2c2208;
+  --color-brand-975: #1a1405;
 
   /* Neutros corporativos */
   --color-ink-50: #f8fafc;
@@ -191,16 +192,18 @@
     @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-5
            text-sm font-semibold tracking-tight whitespace-nowrap text-white transition duration-200
            disabled:pointer-events-none disabled:opacity-50;
-    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
+    /* Negro sólido: el dorado se reserva para acentos y no da contraste
+       suficiente como fondo de un botón con texto blanco. */
+    background-color: var(--color-ink-950);
     box-shadow:
       var(--shadow-inset),
-      0 10px 22px -12px rgb(4 120 87 / 0.7);
+      0 10px 22px -14px rgb(11 18 32 / 0.6);
   }
   .btn-primary:hover:not(:disabled) {
-    background-image: linear-gradient(180deg, var(--color-brand-500), var(--color-brand-700));
+    background-color: #1c2438;
     box-shadow:
       var(--shadow-inset),
-      0 14px 28px -12px rgb(4 120 87 / 0.75);
+      0 14px 28px -14px rgb(11 18 32 / 0.7);
   }
   .btn-primary:active:not(:disabled) {
     transform: translateY(1px) scale(0.995);

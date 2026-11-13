@@ -39,7 +39,7 @@ interface EnlaceSidebar {
         class="fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-white/5 bg-ink-950 text-white transition-transform duration-300 lg:translate-x-0"
         [class.-translate-x-full]="!menuAbierto()"
       ><div class="flex h-[68px] items-center gap-3 border-b border-white/[0.07] px-5">
-          <span class="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br from-brand-500 to-brand-800 text-white ring-1 ring-inset ring-white/20">
+          <span class="flex h-9 w-9 items-center justify-center rounded-[11px] border border-gold-500/50 bg-white/[0.06] text-gold-400 ring-1 ring-inset ring-white/10">
             <lucide-icon name="building-2" class="h-[18px] w-[18px]" [strokeWidth]="1.9" />
           </span>
           <div class="leading-none">
@@ -76,8 +76,8 @@ interface EnlaceSidebar {
           </a>
           <div class="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5">
             <span class="relative flex h-2 w-2">
-              <span class="absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75 animate-ping"></span>
-              <span class="relative inline-flex h-2 w-2 rounded-full bg-brand-500"></span>
+              <span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
             </span>
             <span class="text-[11px] text-ink-400">Sistema operativo</span>
           </div>

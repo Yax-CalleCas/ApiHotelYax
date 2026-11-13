@@ -78,7 +78,7 @@ export class AlertaService {
       text: texto,
       icon: 'success',
       confirmButtonText: 'Listo',
-      confirmButtonColor: '#047857',
+      confirmButtonColor: '#a8851c',
       timer: texto ? undefined : 1800,
       timerProgressBar: !texto,
     });
