@@ -26,39 +26,6 @@ import { redirectSeguro } from '../../core/guards/auth.guards';
   imports: [ReactiveFormsModule, RouterLink, CuentaRegresivaPipe, LucideAngularModule],
   template: `
     <div class="acceso">
-      <!-- Panel de marca -->
-      <aside class="acceso-marca">
-        <a routerLink="/" class="marca">
-          <span class="marca-sello">HP</span>
-          <span class="marca-texto">
-            <span class="marca-nombre">Hotel PMS</span>
-            <span class="marca-sedes">Piura · Trujillo · Lima</span>
-          </span>
-        </a>
-
-        <div class="marca-cuerpo">
-          <span class="marca-linea" aria-hidden="true"></span>
-          <p class="marca-eyebrow">Gestión hotelera</p>
-
-          <h2 class="marca-titulo">
-            Toda la operación<br />
-            <em>en un solo lugar</em>
-          </h2>
-
-          <p class="marca-nota">
-            Reservas, check-in, housekeeping, folios y reportes. Multi-sede, con
-            control de acceso por rol y auditoría completa.
-          </p>
-
-          <ul class="marca-lista">
-            @for (f of caracteristicas; track f) {
-              <li>{{ f }}</li>
-            }
-          </ul>
-        </div>
-
-        <p class="marca-pie">Acceso restringido al personal autorizado</p>
-      </aside>
 
       <!-- Formulario -->
       <main class="acceso-panel">
@@ -174,150 +141,39 @@ import { redirectSeguro } from '../../core/guards/auth.guards';
     `
       /* ---------- Estructura ---------- */
       .acceso {
-        display: grid;
-        min-height: 100vh;
-        background: #f7f5f1;
-        font-family: var(--font-sans);
-      }
-      @media (min-width: 1024px) {
-        .acceso {
-          grid-template-columns: 1fr 1fr;
-        }
-      }
-
-      /* ---------- Panel de marca (oscuro) ---------- */
-      .acceso-marca {
-        display: none;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 3.5rem 3rem;
-        background:
-          radial-gradient(circle at 22% 16%, rgba(201, 162, 39, 0.16), transparent 55%),
-          #0b1220;
-        color: #fff;
-      }
-      @media (min-width: 1024px) {
-        .acceso-marca { display: flex; }
-      }
-
-      .marca {
         display: flex;
+        min-height: 100vh;
         align-items: center;
-        gap: 0.9rem;
-        text-decoration: none;
-      }
-      .marca-sello {
-        display: grid;
-        place-items: center;
-        width: 2.75rem;
-        height: 2.75rem;
-        border: 1px solid rgba(201, 162, 39, 0.6);
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        color: #d4af6a;
-      }
-      .marca-nombre {
-        display: block;
-        font-family: var(--font-display);
-        font-size: 1.15rem;
-        letter-spacing: 0.02em;
-        color: #fff;
-      }
-      .marca-sedes {
-        display: block;
-        margin-top: 0.3rem;
-        font-size: 0.5rem;
-        font-weight: 600;
-        letter-spacing: 0.26em;
-        text-transform: uppercase;
-        color: #d4af6a;
-      }
-
-      .marca-cuerpo { margin: auto 0; max-width: 26rem; }
-
-      .marca-linea {
-        display: block;
-        width: 2.5rem;
-        height: 1px;
-        margin-bottom: 1.75rem;
-        background: rgba(201, 162, 39, 0.7);
-      }
-      .marca-eyebrow {
-        margin: 0;
-        font-size: 0.55rem;
-        font-weight: 700;
-        letter-spacing: 0.3em;
-        text-transform: uppercase;
-        color: #d4af6a;
-      }
-      .marca-titulo {
-        margin: 1.15rem 0 0;
-        font-family: var(--font-display);
-        font-size: 2.9rem;
-        font-weight: 400;
-        line-height: 1.08;
-        letter-spacing: -0.015em;
-        color: #fff;
-      }
-      .marca-titulo em {
-        font-style: italic;
-        color: #d4af6a;
-      }
-      .marca-nota {
-        margin: 1.4rem 0 0;
-        font-size: 0.82rem;
-        line-height: 1.75;
-        color: rgba(255, 255, 255, 0.5);
-      }
-      .marca-lista {
-        margin: 2.25rem 0 0;
-        padding: 1.6rem 0 0;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        list-style: none;
-        font-size: 0.74rem;
-        line-height: 2.1;
-        color: rgba(255, 255, 255, 0.45);
-      }
-      .marca-lista li {
-        position: relative;
-        padding-left: 1.15rem;
-      }
-      .marca-lista li::before {
-        content: '';
-        position: absolute;
-        top: 0.95em;
-        left: 0;
-        width: 0.4rem;
-        height: 1px;
-        background: rgba(201, 162, 39, 0.85);
-      }
-      .marca-pie {
-        margin: 0;
-        font-size: 0.55rem;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.28);
+        justify-content: center;
+        padding: 2.5rem 1.25rem;
+        background:
+          radial-gradient(circle at 50% 0%, rgba(201, 162, 39, 0.07), transparent 55%),
+          #f7f5f1;
+        font-family: var(--font-sans);
       }
 
       /* ---------- Panel del formulario ---------- */
       .acceso-panel {
+        width: 100%;
         display: flex;
-        align-items: center;
         justify-content: center;
-        padding: 3rem 1.5rem;
       }
 
       .acceso-caja {
         width: 100%;
         max-width: 23.5rem;
+        padding: 2.5rem 2rem;
+        border: 1px solid #eae6dc;
+        border-radius: 0.9rem;
+        background: #fff;
+        box-shadow: 0 30px 60px -40px rgba(15, 42, 92, 0.28);
+      }
+      @media (max-width: 420px) {
+        .acceso-caja { padding: 2rem 1.35rem; }
       }
 
       /* El sello solo se ve en móvil, donde no hay panel de marca. */
-      .caja-cabecera { margin-bottom: 2rem; }
-      @media (min-width: 1024px) {
-        .caja-cabecera { display: none; }
-      }
+      .caja-cabecera { margin-bottom: 1.75rem; }
       .caja-sello {
         display: grid;
         place-items: center;
@@ -538,13 +394,6 @@ export class LoginPage implements OnInit, OnDestroy {
   readonly errorServidor = signal('');
   readonly intentosRestantes = signal<number | null>(null);
   readonly segundosBloqueo = signal(0);
-
-  readonly caracteristicas = [
-    'Multi-sede con inventario independiente',
-    'Anti-sobreventa verificado en base de datos',
-    'Housekeeping con doble control',
-    'Folio con cargos y pagos auditados',
-  ];
 
   private intervalo?: ReturnType<typeof setInterval>;
 

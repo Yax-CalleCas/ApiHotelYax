@@ -23,37 +23,6 @@ import { ApiError } from '../../core/models/api.models';
       <span class="halo halo-b" aria-hidden="true"></span>
 
       <div class="reg-marco">
-        <!-- Columna de marca -->
-        <aside class="reg-marca">
-          <a routerLink="/" class="marca">
-            <span class="marca-sello">HP</span>
-            <span class="marca-texto">
-              <span class="marca-nombre">Hotel PMS</span>
-              <span class="marca-sedes">Piura · Trujillo · Lima</span>
-            </span>
-          </a>
-
-          <div class="marca-cuerpo">
-            <span class="marca-linea" aria-hidden="true"></span>
-            <p class="marca-eyebrow">Reserva directa</p>
-            <h2 class="marca-titulo">
-              Tu cuenta,<br />
-              <em>tus reservas</em>
-            </h2>
-            <p class="marca-nota">
-              Historial de estancias, comprobantes de pago y código QR de
-              check-in, siempre a mano.
-            </p>
-
-            <ul class="marca-lista">
-              <li>Confirmación con el 50 % del total</li>
-              <li>Check-in digital con código QR</li>
-              <li>Cancelación flexible por política</li>
-            </ul>
-          </div>
-
-          <p class="marca-pie">Tres sedes · Atención 24 horas</p>
-        </aside>
 
         <!-- Formulario -->
         <section class="reg-form-panel">
@@ -215,144 +184,23 @@ import { ApiError } from '../../core/models/api.models';
       .reg-marco {
         position: relative;
         z-index: 1;
-        display: grid;
         width: 100%;
-        max-width: 60rem;
+        max-width: 26rem;
         overflow: hidden;
-        border-radius: 1.25rem;
+        border-radius: 0.9rem;
+        border: 1px solid #eae6dc;
         background: #fff;
-        box-shadow:
-          0 40px 80px -40px rgba(15, 42, 92, 0.35),
-          0 1px 0 rgba(255, 255, 255, 0.9) inset;
-      }
-      @media (min-width: 1024px) {
-        .reg-marco { grid-template-columns: 0.85fr 1fr; }
-      }
-
-      /* ---------- Columna de marca ---------- */
-      .reg-marca {
-        display: none;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 3rem 2.75rem;
-        background:
-          radial-gradient(circle at 25% 18%, rgba(201, 162, 39, 0.18), transparent 55%),
-          #0b1220;
-        color: #fff;
-      }
-      @media (min-width: 1024px) {
-        .reg-marca { display: flex; }
-      }
-
-      .marca {
-        display: flex;
-        align-items: center;
-        gap: 0.9rem;
-        text-decoration: none;
-      }
-      .marca-sello {
-        display: grid;
-        place-items: center;
-        width: 2.75rem;
-        height: 2.75rem;
-        border: 1px solid rgba(201, 162, 39, 0.6);
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        color: #d4af6a;
-      }
-      .marca-nombre {
-        display: block;
-        font-family: var(--font-display);
-        font-size: 1.15rem;
-        letter-spacing: 0.02em;
-        color: #fff;
-      }
-      .marca-sedes {
-        display: block;
-        margin-top: 0.3rem;
-        font-size: 0.5rem;
-        font-weight: 600;
-        letter-spacing: 0.26em;
-        text-transform: uppercase;
-        color: #d4af6a;
-      }
-
-      .marca-cuerpo { margin: auto 0; }
-      .marca-linea {
-        display: block;
-        width: 2.5rem;
-        height: 1px;
-        margin-bottom: 1.75rem;
-        background: rgba(201, 162, 39, 0.7);
-      }
-      .marca-eyebrow {
-        margin: 0;
-        font-size: 0.55rem;
-        font-weight: 700;
-        letter-spacing: 0.3em;
-        text-transform: uppercase;
-        color: #d4af6a;
-      }
-      .marca-titulo {
-        margin: 1.1rem 0 0;
-        font-family: var(--font-display);
-        font-size: 2.4rem;
-        font-weight: 400;
-        line-height: 1.1;
-        letter-spacing: -0.01em;
-        color: #fff;
-      }
-      .marca-titulo em {
-        font-style: italic;
-        color: #d4af6a;
-      }
-      .marca-nota {
-        margin: 1.25rem 0 0;
-        max-width: 17rem;
-        font-size: 0.78rem;
-        line-height: 1.7;
-        color: rgba(255, 255, 255, 0.55);
-      }
-      .marca-lista {
-        margin: 2rem 0 0;
-        padding: 1.5rem 0 0;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        list-style: none;
-        font-size: 0.72rem;
-        line-height: 2;
-        color: rgba(255, 255, 255, 0.5);
-      }
-      .marca-lista li {
-        position: relative;
-        padding-left: 1.1rem;
-      }
-      .marca-lista li::before {
-        content: '';
-        position: absolute;
-        top: 0.85em;
-        left: 0;
-        width: 0.4rem;
-        height: 1px;
-        background: rgba(201, 162, 39, 0.8);
-      }
-      .marca-pie {
-        margin: 0;
-        font-size: 0.55rem;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.3);
+        box-shadow: 0 30px 60px -40px rgba(15, 42, 92, 0.28);
       }
 
       /* ---------- Formulario ---------- */
       .reg-form-panel {
         display: flex;
-        align-items: center;
         justify-content: center;
-        padding: 3rem 2rem;
+        padding: 2.5rem 2rem;
       }
-      @media (max-width: 1023px) {
-        .reg-form-panel { padding: 2.5rem 1.5rem; }
+      @media (max-width: 420px) {
+        .reg-form-panel { padding: 2rem 1.35rem; }
       }
 
       .reg-form-inner { width: 100%; max-width: 23rem; }
