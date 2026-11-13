@@ -53,6 +53,7 @@ import {
   LucideBan,
   LucideMenu,
   LucideCircleUser,
+  LucideLock,
 } from 'lucide-angular';
 
 /**
@@ -124,5 +125,6 @@ export const proveedorIconos = {
     Ban: LucideBan,
     Menu: LucideMenu,
     CircleUser: LucideCircleUser,
+    Lock: LucideLock,
   }),
 };
