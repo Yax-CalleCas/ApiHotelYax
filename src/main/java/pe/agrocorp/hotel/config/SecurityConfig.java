@@ -64,6 +64,9 @@ public class SecurityConfig {
                         // borrado siguen protegidos en el controlador.
                         .requestMatchers(HttpMethod.GET, "/api/imagenes/**").permitAll()
 
+                        // Resenas: la portada las pinta sin sesion.
+                        .requestMatchers(HttpMethod.GET, "/api/resenas").permitAll()
+
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

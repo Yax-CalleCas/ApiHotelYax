@@ -706,3 +706,63 @@
 
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover { background-color: rgba(0, 0, 0, 0.018); }
+
+/* ============================================================
+   SweetAlert2 — adaptado a la paleta del panel
+   ============================================================ */
+.swal2-popup {
+  font-family: var(--font-sans);
+  border-radius: 0.9rem;
+  border: 1px solid #e5eaf0;
+  padding: 1.75rem 1.5rem 1.35rem;
+}
+
+.swal2-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  color: #0b1220;
+}
+
+.swal2-html-container,
+.swal2-input-label {
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+.swal2-input {
+  height: 2.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+.swal2-input:focus {
+  border-color: #c9a227;
+  box-shadow: 0 0 0 3px rgb(201 162 39 / 0.14);
+}
+
+.swal2-actions {
+  gap: 0.5rem;
+  margin-top: 1.35rem;
+}
+
+.swal2-styled {
+  border-radius: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.7rem 1.35rem;
+  box-shadow: none;
+}
+.swal2-styled:focus {
+  box-shadow: 0 0 0 3px rgb(201 162 39 / 0.28);
+}
+
+.swal2-icon {
+  margin: 0.25rem auto 1rem;
+  border-width: 2px;
+}

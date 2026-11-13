@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,7 +18,7 @@ import { RolPipe, FechaPipe } from '../../shared/pipes/formato.pipes';
 @Component({
   selector: 'app-perfil-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, RolPipe, FechaPipe],
+  imports: [LucideAngularModule, CommonModule, RouterLink, ReactiveFormsModule, RolPipe, FechaPipe],
   template: `
     <div class="container-page py-10">
       <div class="mx-auto max-w-2xl space-y-5">
@@ -121,7 +122,7 @@ import { RolPipe, FechaPipe } from '../../shared/pipes/formato.pipes';
           <a routerLink="/notificaciones"
              class="flex items-center justify-between rounded-xl border border-ink-200 bg-white px-4 py-3.5 text-[13px] transition hover:bg-ink-50">
             <span class="flex items-center gap-2.5">
-              <span class="text-lg">🔔</span>
+              <lucide-icon name="bell" class="h-4.5 w-4.5" [strokeWidth]="1.8" />
               Notificaciones
             </span>
             <span class="text-ink-400">→</span>

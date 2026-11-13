@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventarioService } from '../../core/services/inventario.service';
@@ -24,7 +25,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
 @Component({
   selector: 'app-admin-tarifas',
   standalone: true,
-  imports: [CommonModule, FormsModule, SolesPipe, FechaCortaPipe, EmptyStateComponent, ModalComponent],
+  imports: [LucideAngularModule, CommonModule, FormsModule, SolesPipe, FechaCortaPipe, EmptyStateComponent, ModalComponent],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -62,12 +63,12 @@ import { ModalComponent } from '../../shared/ui/modal.component';
       @if (tab() === 'temporadas') {
         <div class="flex justify-end">
           <button type="button" class="btn-primary btn-sm" (click)="abrirTemporada()">
-            + Nueva temporada
+            <lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nueva temporada
           </button>
         </div>
 
         @if (temporadas().length === 0) {
-          <app-empty-state icono="📅" titulo="Sin temporadas"
+          <app-empty-state titulo="Sin temporadas"
             mensaje="Crea temporadas (alta, baja, feriados) para definir precios diferenciados." />
         } @else {
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -118,7 +119,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
           <!-- Tarifas de la categoría -->
           <div class="space-y-4">
             @if (!categoriaSeleccionada()) {
-              <app-empty-state icono="💰" titulo="Selecciona una categoría"
+              <app-empty-state icono="coins" titulo="Selecciona una categoría"
                 mensaje="Elige una categoría para ver y editar sus tarifas por temporada." />
             } @else {
               <div class="card overflow-hidden">
@@ -132,7 +133,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
                     </p>
                   </div>
                   <button type="button" class="btn-primary btn-sm" (click)="abrirTarifa()">
-                    + Tarifa
+                    <lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Tarifa
                   </button>
                 </div>
 

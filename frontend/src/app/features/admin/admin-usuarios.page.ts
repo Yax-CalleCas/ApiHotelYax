@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../core/services/admin.service';
@@ -18,7 +19,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
 @Component({
   selector: 'app-admin-usuarios',
   standalone: true,
-  imports: [CommonModule, FormsModule, RolPipe, FechaPipe, ModalComponent],
+  imports: [LucideAngularModule, CommonModule, FormsModule, RolPipe, FechaPipe, ModalComponent],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -27,7 +28,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
           <h1 class="mt-1 font-display text-[26px] font-semibold tracking-tight text-ink-900">Usuarios y sedes</h1>
           <p class="mt-1 text-[13px] text-ink-500">{{ usuarios().length }} cuentas · roles y accesos.</p>
         </div>
-        <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">+ Nuevo usuario</button>
+        <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()"><lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nuevo usuario</button>
       </div>
 
       <!-- Tabs -->
@@ -174,8 +175,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
       [abierto]="modalUsuario()"
       [titulo]="editando() ? 'Editar usuario' : 'Nuevo usuario'"
       (cerrar)="modalUsuario.set(false)"
-    >
-      <div class="space-y-4">
+    ><div class="space-y-4">
         <div>
           <label for="nombre" class="label">Nombre completo</label>
           <input id="nombre" class="field" [(ngModel)]="form.nombre" />

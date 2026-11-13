@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReservaService } from '../../core/services/reserva.service';
@@ -20,7 +21,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 @Component({
   selector: 'app-buscar-reserva',
   standalone: true,
-  imports: [CommonModule, FormsModule, SolesPipe, EstadoReservaPipe, FechaCortaPipe, EmptyStateComponent],
+  imports: [LucideAngularModule, CommonModule, FormsModule, SolesPipe, EstadoReservaPipe, FechaCortaPipe, EmptyStateComponent],
   template: `
     <div class="container-page py-10">
       <div class="mx-auto max-w-2xl">
@@ -43,7 +44,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
               @if (buscando()) {
                 <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
               } @else {
-                🔍 Buscar
+                 Buscar
               }
             </button>
           </form>
@@ -118,7 +119,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
           </div>
         } @else if (buscado() && !buscando()) {
           <div class="mt-6">
-            <app-empty-state icono="🔍" titulo="Reserva no encontrada"
+            <app-empty-state icono="search" titulo="Reserva no encontrada"
               mensaje="Verifica el código. El formato es RES-YYYY-NNNNN." />
           </div>
         }

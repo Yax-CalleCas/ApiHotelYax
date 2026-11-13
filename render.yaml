@@ -56,7 +56,7 @@ services:
     name: hotel-pms-web
     runtime: static
     rootDir: frontend
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --legacy-peer-deps && npm run build
     staticPublishPath: ./dist/frontend/browser
     routes:
       # Rutas de Angular: el servidor debe devolver index.html.

@@ -1,9 +1,11 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ReservaService } from '../../core/services/reserva.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { AlertaService } from '../../core/services/alerta.service';
 import { AuthService } from '../../core/services/auth.service';
 import {
   ApiError,
@@ -34,7 +36,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 @Component({
   selector: 'app-reserva-detalle-page',
   standalone: true,
-  imports: [
+  imports: [LucideAngularModule, 
     CommonModule,
     RouterLink,
     FormsModule,
@@ -57,7 +59,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
       @if (cargando()) {
         <div class="card h-64 animate-pulse"></div>
       } @else if (!reserva()) {
-        <app-empty-state icono="🔍" titulo="Reserva no encontrada" mensaje="Verifica el enlace o vuelve al listado." />
+        <app-empty-state icono="search" titulo="Reserva no encontrada" mensaje="Verifica el enlace o vuelve al listado." />
       } @else {
         @if (reserva(); as r) {
           <!-- Cabecera -->
@@ -450,6 +452,7 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
+  private readonly alerta = inject(AlertaService);
 
   readonly reserva = signal<Reserva | null>(null);
   readonly folio = signal<Folio | null>(null);
@@ -717,11 +720,31 @@ export class ReservaDetallePage implements OnInit, OnDestroy {
     });
   }
 
-  cancelar(): void {
+  /**
+   * Cancela la reserva.
+   *
+   * Antes se cancelaba con un clic y sin motivo. Ahora se confirma y se pide
+   * el motivo: la cancelación aplica la política de reembolso y queda en la
+   * auditoría, así que conviene registrar por qué se hizo.
+   */
+  async cancelar(): Promise<void> {
     const r = this.reserva();
     if (!r) return;
 
-    this.reservasService.cancelar(r.id, 'Cancelada por el cliente').subscribe({
+    const ok = await this.alerta.confirmarPeligro(
+      '¿Cancelar esta reserva?',
+      'Se aplicará la política de cancelación y, si corresponde, se registrará un reembolso. Esta acción no se puede deshacer.',
+      'Sí, cancelar reserva',
+    );
+    if (!ok) return;
+
+    const motivo = await this.alerta.pedirTexto(
+      'Motivo de la cancelación',
+      'Ej.: cambio de planes, emergencia...',
+    );
+    if (motivo === null) return;
+
+    this.reservasService.cancelar(r.id, motivo).subscribe({
       next: () => {
         this.notify.info('Reserva cancelada.');
         this.cargar(r.id);

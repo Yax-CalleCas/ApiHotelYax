@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InventarioService } from '../../core/services/inventario.service';
@@ -21,7 +22,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 @Component({
   selector: 'app-admin-habitaciones',
   standalone: true,
-  imports: [CommonModule, FormsModule, EstadoHabitacionPipe, ModalComponent, EmptyStateComponent],
+  imports: [LucideAngularModule, CommonModule, FormsModule, EstadoHabitacionPipe, ModalComponent, EmptyStateComponent],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -38,7 +39,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
             }
           </select>
           @if (auth.esAdmin()) {
-            <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">+ Nueva habitación</button>
+            <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()"><lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nueva habitación</button>
           }
         </div>
       </div>
@@ -92,7 +93,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
           }
         </div>
       } @else if (habitaciones().length === 0) {
-        <app-empty-state icono="🛏" titulo="Sin habitaciones" mensaje="Crea la primera habitación para esta sede." />
+        <app-empty-state icono="bed-double" titulo="Sin habitaciones" mensaje="Crea la primera habitación para esta sede." />
       } @else {
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           @for (h of habitaciones(); track h.id) {

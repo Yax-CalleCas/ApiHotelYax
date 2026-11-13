@@ -4,10 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { InventarioService } from '../../core/services/inventario.service';
 import { AdminService } from '../../core/services/admin.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { AlertaService } from '../../core/services/alerta.service';
 import { CategoriaHabitacion, Piso, Sede } from '../../core/models/api.models';
 import { SolesPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
+import { LucideAngularModule } from 'lucide-angular';
 import { SelectorImagenComponent } from '../../shared/ui/selector-imagen.component';
 import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
 
@@ -21,7 +23,7 @@ import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
   selector: 'app-admin-estructura',
   standalone: true,
   imports: [CommonModule, FormsModule, SolesPipe, EmptyStateComponent, ModalComponent,
-            SelectorImagenComponent, ImagenUrlPipe],
+            SelectorImagenComponent, ImagenUrlPipe, LucideAngularModule],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -65,15 +67,16 @@ import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
               @if (s.imagenUrl) {
                 <img [src]="s.imagenUrl | imagenUrl" [alt]="s.nombre" class="h-36 w-full object-cover" loading="lazy" />
               } @else {
-                <div class="flex h-24 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-3xl">🏨</div>
+                <div class="flex h-24 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-3xl"></div>
               }
 
               <div class="p-5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <p class="font-display text-[17px] font-semibold text-ink-900">{{ s.nombre }}</p>
-                    <p class="mt-1 text-[11px] text-ink-500">
-                      📍 {{ s.direccion ?? 'Sin dirección' }} {{ s.ciudad ? '· ' + s.ciudad : '' }}
+                    <p class="mt-1 flex items-center gap-1.5 text-[11px] text-ink-500">
+                      <lucide-icon name="map-pin" class="h-3 w-3 shrink-0" [strokeWidth]="1.8" />
+                      {{ s.direccion ?? 'Sin dirección' }} {{ s.ciudad ? '· ' + s.ciudad : '' }}
                     </p>
                   </div>
                   <span class="badge-brand">{{ s.codigo }}</span>
@@ -95,11 +98,11 @@ import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
       <!-- PISOS -->
       @if (tab() === 'pisos') {
         <div class="flex justify-end">
-          <button type="button" class="btn-primary btn-sm" (click)="abrirPiso(null)">+ Nuevo piso</button>
+          <button type="button" class="btn-primary btn-sm" (click)="abrirPiso(null)"><lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nuevo piso</button>
         </div>
 
         @if (pisos().length === 0) {
-          <app-empty-state icono="🏢" titulo="Sin pisos"
+          <app-empty-state icono="building-2" titulo="Sin pisos"
             mensaje="Crea el primer piso para esta sede antes de agregar habitaciones." />
         } @else {
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -136,12 +139,12 @@ import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
       @if (tab() === 'categorias') {
         <div class="flex justify-end">
           <button type="button" class="btn-primary btn-sm" (click)="abrirCategoria(null)">
-            + Nueva categoría
+            <lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nueva categoría
           </button>
         </div>
 
         @if (categorias().length === 0) {
-          <app-empty-state icono="🛏" titulo="Sin categorías"
+          <app-empty-state icono="bed-double" titulo="Sin categorías"
             mensaje="Crea categorías como Simple, Matrimonial o Suite." />
         } @else {
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -150,7 +153,7 @@ import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
                 @if (c.imagenUrl) {
                   <img [src]="c.imagenUrl | imagenUrl" [alt]="c.nombre" class="h-32 w-full object-cover" loading="lazy" />
                 } @else {
-                  <div class="flex h-20 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-2xl">🛏</div>
+                  <div class="flex h-20 items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 text-2xl"></div>
                 }
 
                 <div class="p-5">
@@ -351,6 +354,7 @@ export class AdminEstructuraPage implements OnInit {
   private readonly inventario = inject(InventarioService);
   private readonly admin = inject(AdminService);
   private readonly notify = inject(NotificationService);
+  private readonly alerta = inject(AlertaService);
 
   readonly sedes = signal<Sede[]>([]);
   readonly pisos = signal<Piso[]>([]);
@@ -520,7 +524,19 @@ export class AdminEstructuraPage implements OnInit {
     });
   }
 
-  eliminarPiso(piso: Piso): void {
+  /**
+   * Elimina un piso pidiendo confirmación.
+   *
+   * Antes se ejecutaba con un solo clic: un roce borraba un piso de la sede.
+   */
+  async eliminarPiso(piso: Piso): Promise<void> {
+    const ok = await this.alerta.confirmarPeligro(
+      `¿Eliminar el piso ${piso.numero}?`,
+      'Esta acción no se puede deshacer. Si el piso tiene habitaciones, el sistema lo impedirá.',
+      'Sí, eliminar',
+    );
+    if (!ok) return;
+
     this.inventario.eliminarPiso(piso.id).subscribe({
       next: () => {
         this.notify.info('Piso eliminado.');
@@ -597,7 +613,15 @@ export class AdminEstructuraPage implements OnInit {
     });
   }
 
-  eliminarCategoria(categoria: CategoriaHabitacion): void {
+  /** Elimina una categoría pidiendo confirmación (acción irreversible). */
+  async eliminarCategoria(categoria: CategoriaHabitacion): Promise<void> {
+    const ok = await this.alerta.confirmarPeligro(
+      `¿Eliminar "${categoria.nombre}"?`,
+      'Se quitará esta categoría del catálogo. Si tiene habitaciones asignadas, el sistema lo impedirá.',
+      'Sí, eliminar',
+    );
+    if (!ok) return;
+
     this.inventario.eliminarCategoria(categoria.id).subscribe({
       next: () => {
         this.notify.info('Categoría eliminada.');

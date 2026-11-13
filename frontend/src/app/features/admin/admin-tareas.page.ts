@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { OperacionesService } from '../../core/services/admin.service';
@@ -13,7 +14,7 @@ import { FechaPipe } from '../../shared/pipes/formato.pipes';
 @Component({
   selector: 'app-admin-tareas',
   standalone: true,
-  imports: [CommonModule, FormsModule, EmptyStateComponent, FechaPipe],
+  imports: [LucideAngularModule, CommonModule, FormsModule, EmptyStateComponent, FechaPipe],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -26,7 +27,7 @@ import { FechaPipe } from '../../shared/pipes/formato.pipes';
         </div>
 
         @if (auth.esAdmin() || auth.esRecepcionista()) {
-          <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">+ Nueva tarea</button>
+          <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()"><lucide-icon name="plus" class="h-3.5 w-3.5" [strokeWidth]="2.2" />Nueva tarea</button>
         }
       </div>
 
@@ -51,7 +52,7 @@ import { FechaPipe } from '../../shared/pipes/formato.pipes';
           @for (n of [1, 2, 3]; track n) { <div class="card h-20 animate-pulse"></div> }
         </div>
       } @else if (tareas().length === 0) {
-        <app-empty-state icono="🧹" titulo="Sin tareas" mensaje="No hay tareas de limpieza en este estado." />
+        <app-empty-state icono="sparkles" titulo="Sin tareas" mensaje="No hay tareas de limpieza en este estado." />
       } @else {
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           @for (t of tareas(); track t.id) {
@@ -68,7 +69,7 @@ import { FechaPipe } from '../../shared/pipes/formato.pipes';
                 </div>
 
                 @if (t.prioridad === 'URGENTE') {
-                  <p class="mt-2 text-[10px] font-semibold text-warn-700">⚡ URGENTE — llega huésped</p>
+                  <p class="mt-2 text-[10px] font-semibold text-warn-700"> URGENTE — llega huésped</p>
                 }
 
                 @if (t.inicioEn) {

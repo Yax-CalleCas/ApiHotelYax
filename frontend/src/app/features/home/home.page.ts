@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -15,12 +16,13 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { NotificationService } from '../../core/services/notification.service';
 import { ImagenService } from '../../core/services/imagen.service';
+import { ResenaService, Resena } from '../../core/services/resena.service';
 
 /** Landing pública: presentación del hotel, sedes y buscador de disponibilidad. */
 @Component({
   selector: 'app-home-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, SolesPipe, EmptyStateComponent, ModalComponent],
+  imports: [LucideAngularModule, CommonModule, RouterLink, FormsModule, SolesPipe, EmptyStateComponent, ModalComponent],
   template: `
     <!-- Hero -->
     <section class="relative overflow-hidden bg-ink-950 text-white">
@@ -124,8 +126,7 @@ import { ImagenService } from '../../core/services/imagen.service';
             class="group card-editorial overflow-hidden"
             [class.ring-2]="sede.id === sedeId"
             [class.ring-brand-500]="sede.id === sedeId"
-          >
-            <button type="button" class="block w-full text-left" (click)="seleccionarSede(sede)">
+          ><button type="button" class="block w-full text-left" (click)="seleccionarSede(sede)">
               <div class="relative h-52 overflow-hidden bg-ink-200">
                 @if (imagenSede(sede); as foto) {
                   <img
@@ -288,7 +289,7 @@ import { ImagenService } from '../../core/services/imagen.service';
       } @else if (habitaciones().length === 0) {
         <div class="mt-7">
           <app-empty-state
-            icono=""
+            icono="bed-double"
             titulo="Aún no hay habitaciones publicadas"
             mensaje="Esta sede todavía no tiene categorías configuradas. Prueba con otra sede."
           />
@@ -306,8 +307,9 @@ import { ImagenService } from '../../core/services/imagen.service';
                     class="h-full w-full object-cover transition duration-500 hover:scale-105"
                   />
                 } @else {
-                  <div class="flex h-full items-center justify-center text-5xl">
-                    {{ iconoCategoria(item.categoriaNombre) }}
+                  <div class="flex h-full items-center justify-center text-ink-300">
+                    <lucide-icon [name]="iconoCategoria(item.categoriaNombre)"
+                                 class="h-12 w-12" [strokeWidth]="1.2" />
                   </div>
                 }
 
@@ -378,15 +380,94 @@ import { ImagenService } from '../../core/services/imagen.service';
       }
     </section>
 
-    <!-- Características -->
-    <section class="container-page py-16">
-      <div class="grid gap-px overflow-hidden border border-ink-200 bg-ink-200 sm:grid-cols-3">
-        @for (f of beneficios; track f.titulo) {
-          <div class="bg-white p-8">
-            <h3 class="font-display text-[22px] font-normal text-ink-950">{{ f.titulo }}</h3>
-            <p class="mt-2 text-[13px] leading-relaxed text-ink-500">{{ f.detalle }}</p>
+    <!-- Cifras y reseñas -->
+    <section class="bg-ink-950 py-20 text-white">
+      <div class="container-page">
+        <div class="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:items-start">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-gold-400">
+              Confianza
+            </p>
+
+            <h2 class="mt-5 font-display text-[34px] font-normal leading-[1.1] text-white sm:text-[46px]">
+              Huéspedes que<br />
+              <em class="text-gold-400">vuelven</em>
+            </h2>
+
+            <p class="mt-6 max-w-md text-[14px] leading-relaxed text-white/55">
+              Cada estancia termina con una calificación real de quien se hospedó.
+              Sin filtros, sin reseñas inventadas: solo la opinión de nuestros
+              huéspedes verificados.
+            </p>
+
+            <!-- Cifras -->
+            <div class="mt-10 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-3">
+              <div>
+                <p class="font-display text-[34px] leading-none text-gold-400">
+                  {{ sedes().length }}
+                </p>
+                <p class="mt-2 text-[9px] uppercase tracking-[0.18em] text-white/40">
+                  Sedes en Perú
+                </p>
+              </div>
+              <div>
+                <p class="font-display text-[34px] leading-none text-gold-400">24 h</p>
+                <p class="mt-2 text-[9px] uppercase tracking-[0.18em] text-white/40">
+                  Atención al huésped
+                </p>
+              </div>
+              <div>
+                <div class="flex items-baseline gap-2">
+                  <p class="font-display text-[34px] leading-none text-gold-400">
+                    {{ estrellasPromedio() }}
+                  </p>
+                  <span class="text-gold-400" aria-hidden="true">
+                    @for (n of estrellasLlenas(); track n) {
+                      <span class="text-[13px]">★</span>
+                    }
+                  </span>
+                </div>
+                <p class="mt-2 text-[9px] uppercase tracking-[0.18em] text-white/40">
+                  {{ totalResenas() }} calificacion{{ totalResenas() === 1 ? '' : 'es' }}
+                </p>
+              </div>
+            </div>
           </div>
-        }
+
+          <!-- Últimas reseñas -->
+          <div class="space-y-4">
+            @if (resenas().length === 0) {
+              <div class="border border-white/10 p-8 text-center">
+                <p class="font-display text-[20px] text-white/80">Aún sin reseñas</p>
+                <p class="mt-2 text-[12px] leading-relaxed text-white/40">
+                  Si te hospedaste con nosotros, califica tu estancia desde
+                  “Mis reservas”.
+                </p>
+              </div>
+            } @else {
+              @for (r of resenas(); track r.id) {
+                <article class="border border-white/10 p-6">
+                  <div class="flex items-center justify-between gap-3">
+                    <p class="text-[12px] font-semibold text-white">{{ r.autor }}</p>
+                    <span class="text-[12px] tracking-[0.15em] text-gold-400" aria-hidden="true">
+                      {{ estrellasTexto(r.estrellas) }}
+                    </span>
+                  </div>
+
+                  @if (r.comentario) {
+                    <p class="mt-3 text-[13px] leading-relaxed text-white/55">
+                      “{{ r.comentario }}”
+                    </p>
+                  }
+
+                  <p class="mt-3 text-[9px] uppercase tracking-[0.16em] text-white/30">
+                    {{ r.sedeNombre }}
+                  </p>
+                </article>
+              }
+            }
+          </div>
+        </div>
       </div>
     </section>
 
@@ -527,8 +608,7 @@ export class HomePage implements OnInit {
 
   readonly hoy = this.fechaFutura(0);
 
-  readonly imagenHero = computed(() => {
-    const sede = this.sedes().find((s) => s.id === this.sedeId);
+  readonly imagenHero = computed(() => {    const sede = this.sedes().find((s) => s.id === this.sedeId);
     return (
       this.imagenes.urlAbsoluta(sede?.imagenUrl) ??
       (sede ? this.fotoSedePorCiudad(sede) : null) ??
@@ -570,6 +650,27 @@ export class HomePage implements OnInit {
     { titulo: 'Housekeeping verificado', detalle: 'Cada habitación se libera solo tras la inspección del supervisor.' },
   ];
 
+  // ---- Reseñas ----
+
+  private readonly resenasService = inject(ResenaService);
+
+  readonly resenas = signal<Resena[]>([]);
+  readonly estrellasPromedio = signal<string>('—');
+  readonly totalResenas = signal(0);
+
+  /** Estrellas llenas para pintar el bloque de cifras (redondeado hacia abajo). */
+  readonly estrellasLlenas = computed(() => {
+    const valor = Number(this.estrellasPromedio());
+    if (!Number.isFinite(valor)) return [];
+    return Array.from({ length: Math.max(0, Math.round(valor)) }, (_, i) => i);
+  });
+
+  /** "★★★★☆" según la nota de una reseña. */
+  estrellasTexto(valor: number): string {
+    const llenas = Math.min(5, Math.max(0, Math.round(valor)));
+    return '★'.repeat(llenas) + '☆'.repeat(5 - llenas);
+  }
+
   ngOnInit(): void {
     this.inventario.sedes().subscribe((data) => {
       this.sedes.set(data);
@@ -577,6 +678,25 @@ export class HomePage implements OnInit {
         this.sedeId = data[0].id;
         this.cargarCatalogo();
       }
+    });
+
+    // Las reseñas no deben bloquear ni ensuciar la portada: si el backend no
+    // las sirve todavía, el home se pinta igual con el bloque vacío.
+    this.resenasService.resumen(undefined, 4).subscribe({
+      next: (r) => {
+        this.resenas.set(r.recientes ?? []);
+        this.totalResenas.set(r.total ?? 0);
+        this.estrellasPromedio.set(
+          r.total > 0 ? Number(r.promedio).toFixed(1) : '—',
+        );
+      },
+      error: () => {
+        // Silencioso a propósito: es una sección secundaria y el usuario no
+        // tiene por qué ver un aviso por una función accesoria.
+        this.resenas.set([]);
+        this.totalResenas.set(0);
+        this.estrellasPromedio.set('—');
+      },
     });
   }
 
@@ -737,8 +857,8 @@ export class HomePage implements OnInit {
   private fotoHabitacionLocal(item: Disponibilidad): string | null {
     const n = item.categoriaNombre.toLowerCase();
     if (n.includes('suite') || n.includes('presidencial')) return '/img/habitaciones/suite.jpg';
-    if (n.includes('matrimonial')) return '/img/habitaciones/matrimonial.jpg';
-    if (n.includes('doble')) return '/img/habitaciones/doble.jpg';
+    if (n.includes('matrimonial')) return 'bed-double';
+    if (n.includes('doble')) return 'bed-double';
     if (n.includes('simple') || n.includes('individual') || n.includes('estándar') || n.includes('estandar')) {
       return '/img/habitaciones/simple.jpg';
     }
@@ -746,11 +866,17 @@ export class HomePage implements OnInit {
     return null;
   }
 
+  /**
+   * Nombre del icono Lucide para una categoría.
+   *
+   * Devuelve solo el nombre: la plantilla lo pinta con `<lucide-icon>`, así
+   * que aquí no hay emojis ni SVG sueltos.
+   */
   iconoCategoria(nombre: string): string {
     const n = nombre.toLowerCase();
-    if (n.includes('suite')) return '👑';
-    if (n.includes('matrimonial')) return '💑';
-    return '🛏';
+    if (n.includes('suite') || n.includes('presidencial')) return 'star';
+    if (n.includes('matrimonial') || n.includes('doble')) return 'bed-double';
+    return 'bed-double';
   }
 
   crearReserva(): void {

@@ -83,7 +83,23 @@ export const routes: Routes = [
     ],
   },
 
-  // ============ SITIO PÚBLICO + ÁREA CLIENTE ============
+  // ============ AUTENTICACIÓN ============
+  // Fuera del layout público: el login tiene su propia pantalla y no debe
+  // mostrar el navbar del sitio (antes salía duplicado).
+  {
+    path: 'auth/login',
+    loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+    canActivate: [guestGuard],
+    title: 'Iniciar sesión · Hotel PMS',
+  },
+  {
+    path: 'auth/registro',
+    loadComponent: () => import('./features/auth/registro.page').then((m) => m.RegistroPage),
+    canActivate: [guestGuard],
+    title: 'Crear cuenta · Hotel PMS',
+  },
+
+  // ============ SITIO PÚBLICO ============
   {
     path: '',
     loadComponent: () => import('./layout/shell.component').then((m) => m.ShellComponent),
@@ -92,18 +108,6 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/home/home.page').then((m) => m.HomePage),
         title: 'Hotel PMS · Reserva directa',
-      },
-      {
-        path: 'auth/login',
-        loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
-        canActivate: [guestGuard],
-        title: 'Iniciar sesión · Hotel PMS',
-      },
-      {
-        path: 'auth/registro',
-        loadComponent: () => import('./features/auth/registro.page').then((m) => m.RegistroPage),
-        canActivate: [guestGuard],
-        title: 'Crear cuenta · Hotel PMS',
       },
       {
         path: 'reservas',

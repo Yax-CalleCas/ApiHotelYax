@@ -7,10 +7,12 @@ import { AuthService } from '../core/services/auth.service';
 import { OperacionesService } from '../core/services/admin.service';
 import { ToastHostComponent } from '../shared/ui/toast-host.component';
 import { RolPipe } from '../shared/pipes/formato.pipes';
+import { LucideAngularModule } from 'lucide-angular';
 
 interface EnlaceSidebar {
   ruta: string;
   etiqueta: string;
+  /** Nombre del icono de Lucide (kebab-case). */
   icono: string;
   descripcion: string;
   roles?: string[];
@@ -20,7 +22,7 @@ interface EnlaceSidebar {
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, ToastHostComponent, RolPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, ToastHostComponent, RolPipe, LucideAngularModule],
   host: { '(document:keydown.escape)': 'menuAbierto.set(false)' },
   template: `
     <div class="min-h-screen bg-ink-50 lg:flex">
@@ -36,10 +38,9 @@ interface EnlaceSidebar {
       <aside
         class="fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-white/5 bg-ink-950 text-white transition-transform duration-300 lg:translate-x-0"
         [class.-translate-x-full]="!menuAbierto()"
-      >
-        <div class="flex h-[68px] items-center gap-3 border-b border-white/[0.07] px-5">
-          <span class="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br from-brand-500 to-brand-800 text-lg ring-1 ring-inset ring-white/20">
-            🏨
+      ><div class="flex h-[68px] items-center gap-3 border-b border-white/[0.07] px-5">
+          <span class="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br from-brand-500 to-brand-800 text-white ring-1 ring-inset ring-white/20">
+            <lucide-icon name="building-2" class="h-[18px] w-[18px]" [strokeWidth]="1.9" />
           </span>
           <div class="leading-none">
             <p class="font-display text-[15px] font-semibold">Hotel PMS</p>
@@ -57,9 +58,8 @@ interface EnlaceSidebar {
               [routerLinkActiveOptions]="{ exact: e.ruta === '/admin' }"
               class="group flex items-start gap-3 rounded-xl px-3 py-2.5 text-ink-400 transition hover:bg-white/[0.05] hover:text-white"
               (click)="menuAbierto.set(false)"
-            >
-              <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-sm">
-                {{ e.icono }}
+            ><span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-ink-400 transition group-hover:text-white">
+                <lucide-icon [name]="e.icono" class="h-4 w-4" [strokeWidth]="1.75" />
               </span>
               <span class="min-w-0 flex-1">
                 <span class="block text-[13px] font-semibold leading-tight">{{ e.etiqueta }}</span>
@@ -71,7 +71,8 @@ interface EnlaceSidebar {
 
         <div class="border-t border-white/[0.07] p-3">
           <a routerLink="/" class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12px] text-ink-400 transition hover:bg-white/[0.05] hover:text-white">
-            ← Volver al sitio público
+            <lucide-icon name="arrow-left" class="h-4 w-4" [strokeWidth]="1.75" />
+            Volver al sitio público
           </a>
           <div class="mt-2 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2.5">
             <span class="relative flex h-2 w-2">
@@ -115,7 +116,7 @@ interface EnlaceSidebar {
                 (click)="mostrarNotifs.set(!mostrarNotifs())"
                 aria-label="Notificaciones"
               >
-                🔔
+                <lucide-icon name="bell" class="h-4 w-4" [strokeWidth]="1.8" />
                 @if (noLeidas() > 0) {
                   <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[9px] font-bold text-white">
                     {{ noLeidas() > 9 ? '9+' : noLeidas() }}
@@ -200,15 +201,15 @@ export class AdminLayoutComponent {
   readonly anio = new Date().getFullYear();
 
   private readonly todos: EnlaceSidebar[] = [
-    { ruta: '/admin', etiqueta: 'Dashboard', icono: '📊', descripcion: 'Métricas del negocio' },
-    { ruta: '/admin/habitaciones', etiqueta: 'Habitaciones', icono: '🛏', descripcion: 'Tablero e inventario' },
-    { ruta: '/admin/estructura', etiqueta: 'Estructura', icono: '🏢', descripcion: 'Pisos y categorías', roles: ['ADMIN'] },
-    { ruta: '/admin/tarifas', etiqueta: 'Tarifas', icono: '💰', descripcion: 'Temporadas y precios', roles: ['ADMIN', 'GERENTE'] },
-    { ruta: '/admin/reservas', etiqueta: 'Reservas', icono: '📅', descripcion: 'Llegadas y salidas' },
-    { ruta: '/admin/pagos', etiqueta: 'Pagos', icono: '💳', descripcion: 'Conciliación', roles: ['ADMIN', 'GERENTE', 'RECEPCIONISTA'] },
-    { ruta: '/admin/tareas', etiqueta: 'Housekeeping', icono: '🧹', descripcion: 'Limpieza y verificación' },
-    { ruta: '/admin/reportes', etiqueta: 'Reportes', icono: '📈', descripcion: 'Ocupación, ADR, RevPAR', roles: ['ADMIN', 'GERENTE'] },
-    { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: '👥', descripcion: 'Roles y accesos', roles: ['ADMIN'] },
+    { ruta: '/admin', etiqueta: 'Dashboard', icono: 'layout-dashboard', descripcion: 'Métricas del negocio' },
+    { ruta: '/admin/habitaciones', etiqueta: 'Habitaciones', icono: 'bed-double', descripcion: 'Tablero e inventario' },
+    { ruta: '/admin/estructura', etiqueta: 'Estructura', icono: 'building-2', descripcion: 'Pisos y categorías', roles: ['ADMIN'] },
+    { ruta: '/admin/tarifas', etiqueta: 'Tarifas', icono: 'coins', descripcion: 'Temporadas y precios', roles: ['ADMIN', 'GERENTE'] },
+    { ruta: '/admin/reservas', etiqueta: 'Reservas', icono: 'calendar-check', descripcion: 'Llegadas y salidas' },
+    { ruta: '/admin/pagos', etiqueta: 'Pagos', icono: 'credit-card', descripcion: 'Conciliación', roles: ['ADMIN', 'GERENTE', 'RECEPCIONISTA'] },
+    { ruta: '/admin/tareas', etiqueta: 'Housekeeping', icono: 'sparkles', descripcion: 'Limpieza y verificación' },
+    { ruta: '/admin/reportes', etiqueta: 'Reportes', icono: 'chart-bar', descripcion: 'Ocupación, ADR, RevPAR', roles: ['ADMIN', 'GERENTE'] },
+    { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: 'users', descripcion: 'Roles y accesos', roles: ['ADMIN'] },
   ];
 
   readonly enlacesVisibles = computed(() =>

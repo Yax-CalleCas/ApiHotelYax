@@ -62,7 +62,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
           }
         </div>
       } @else if (reservas().length === 0) {
-        <app-empty-state icono="📋" titulo="Sin reservas" mensaje="No hay reservas con los filtros seleccionados." />
+        <app-empty-state icono="calendar-check" titulo="Sin reservas" mensaje="No hay reservas con los filtros seleccionados." />
       } @else {
         <div class="table-wrap">
           <table class="data-table min-w-[900px]">

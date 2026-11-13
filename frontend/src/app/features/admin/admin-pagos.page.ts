@@ -42,7 +42,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
           @for (n of [1, 2, 3]; track n) { <div class="card h-24 animate-pulse"></div> }
         </div>
       } @else if (pagos().length === 0) {
-        <app-empty-state icono="✅" titulo="Sin pagos pendientes"
+        <app-empty-state icono="credit-card" titulo="Sin pagos pendientes"
           mensaje="Todos los pagos están conciliados." />
       } @else {
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { LucideAngularModule } from 'lucide-angular';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { OperacionesService } from '../../core/services/admin.service';
@@ -15,7 +16,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 @Component({
   selector: 'app-notificaciones',
   standalone: true,
-  imports: [CommonModule, FechaPipe, EmptyStateComponent],
+  imports: [LucideAngularModule, CommonModule, FechaPipe, EmptyStateComponent],
   template: `
     <div class="container-page py-10">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -40,7 +41,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
         </div>
       } @else if (notificaciones().length === 0) {
         <div class="mt-8">
-          <app-empty-state icono="🔔" titulo="Sin notificaciones"
+          <app-empty-state titulo="Sin notificaciones"
             mensaje="Aquí verás cambios de reserva, pagos y alertas de operación." />
         </div>
       } @else {
@@ -51,8 +52,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
               [class.border-l-4]="!n.leida"
               [class.border-l-brand-500]="!n.leida"
               (click)="abrir(n)"
-            >
-              <div class="flex items-start gap-3">
+            ><div class="flex items-start gap-3">
                 <span class="mt-0.5 text-lg">{{ icono(n.tipo) }}</span>
 
                 <div class="min-w-0 flex-1">
@@ -101,13 +101,13 @@ export class NotificacionesPage implements OnInit {
 
   icono(tipo: string): string {
     switch (tipo) {
-      case 'RESERVA_CREADA': return '📅';
-      case 'CHECK_IN': return '✅';
-      case 'CHECK_OUT': return '👋';
-      case 'CANCELACION': return '❌';
-      case 'PAGO_RECIBIDO': return '💰';
-      case 'HABITACION_PENDIENTE': return '🧹';
-      default: return '🔔';
+      case 'RESERVA_CREADA': return 'calendar-check';
+      case 'CHECK_IN': return '';
+      case 'CHECK_OUT': return 'door-open';
+      case 'CANCELACION': return '';
+      case 'PAGO_RECIBIDO': return '';
+      case 'HABITACION_PENDIENTE': return '';
+      default: return 'bell';
     }
   }
 
