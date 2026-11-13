@@ -14,12 +14,15 @@ import {
 import { RolPipe, FechaPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
+import { SelectorImagenComponent } from '../../shared/ui/selector-imagen.component';
+import { ImagenUrlPipe } from '../../shared/pipes/imagen-url.pipe';
 
 /** CRUD de usuarios, roles y sedes (solo ADMIN). */
 @Component({
   selector: 'app-admin-usuarios',
   standalone: true,
-  imports: [LucideAngularModule, CommonModule, FormsModule, RolPipe, FechaPipe, ModalComponent],
+  imports: [LucideAngularModule, CommonModule, FormsModule, RolPipe, FechaPipe,
+            ModalComponent, SelectorImagenComponent, ImagenUrlPipe],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -70,9 +73,18 @@ import { ModalComponent } from '../../shared/ui/modal.component';
                     <tr>
                       <td>
                         <div class="flex items-center gap-2.5">
-                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">
-                            {{ u.nombre.charAt(0).toUpperCase() }}
-                          </span>
+                          @if (u.fotoUrl) {
+                            <img
+                              [src]="u.fotoUrl | imagenUrl"
+                              [alt]="u.nombre"
+                              class="h-8 w-8 shrink-0 rounded-full object-cover"
+                              loading="lazy"
+                            />
+                          } @else {
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">
+                              {{ u.nombre.charAt(0).toUpperCase() }}
+                            </span>
+                          }
                           <div class="min-w-0">
                             <p class="truncate text-[12px] font-semibold text-ink-900">{{ u.nombre }}</p>
                             <p class="truncate text-[10px] text-ink-400">{{ u.email }}</p>
@@ -176,25 +188,65 @@ import { ModalComponent } from '../../shared/ui/modal.component';
       [titulo]="editando() ? 'Editar usuario' : 'Nuevo usuario'"
       (cerrar)="modalUsuario.set(false)"
     ><div class="space-y-4">
+        <!-- Foto del usuario -->
+        <app-selector-imagen
+          etiqueta="Foto del usuario"
+          [url]="form.fotoUrl"
+          (urlChange)="form.fotoUrl = $event ?? ''" />
+
         <div>
           <label for="nombre" class="label">Nombre completo</label>
-          <input id="nombre" class="field" [(ngModel)]="form.nombre" />
+          <input id="nombre" class="field" [(ngModel)]="form.nombre"
+                 maxlength="100" placeholder="Juan Pérez" />
+          @if (errorNombre()) {
+            <p class="hint-error">{{ errorNombre() }}</p>
+          }
         </div>
 
         @if (!editando()) {
           <div>
             <label for="email" class="label">Correo</label>
-            <input id="email" type="email" class="field" [(ngModel)]="form.email" />
+            <input id="email" type="email" class="field" [(ngModel)]="form.email"
+                   maxlength="150" placeholder="usuario@hotel.com" />
+            @if (errorEmail()) {
+              <p class="hint-error">{{ errorEmail() }}</p>
+            }
           </div>
+
           <div>
-            <label for="password" class="label">Contraseña inicial</label>
-            <input id="password" type="password" class="field" [(ngModel)]="form.password" />
+            <div class="flex items-baseline justify-between">
+              <label for="password" class="label">Contraseña inicial</label>
+              <span class="text-[10px] uppercase tracking-[0.1em] text-ink-400">Mínimo 8</span>
+            </div>
+            <input id="password" type="password" class="field" [(ngModel)]="form.password"
+                   maxlength="72" autocomplete="new-password" placeholder="Crea una contraseña" />
+            @if (errorPassword()) {
+              <p class="hint-error">{{ errorPassword() }}</p>
+            }
+          </div>
+        } @else {
+          <!-- En edición la contraseña se cambia aparte: el backend no acepta
+               modificar el hash desde el formulario de datos. -->
+          <div class="border-l-2 border-ink-200 pl-3">
+            <p class="text-[11px] text-ink-500">
+              ¿Necesitas cambiar la contraseña de este usuario?
+            </p>
+            <button type="button" class="btn-secondary btn-sm mt-2" (click)="abrirPassword()">
+              <lucide-icon name="credit-card" class="h-3.5 w-3.5" [strokeWidth]="1.8" />
+              Restablecer contraseña
+            </button>
           </div>
         }
 
         <div>
-          <label for="telefono" class="label">Teléfono</label>
-          <input id="telefono" class="field" [(ngModel)]="form.telefono" />
+          <label for="telefono" class="label">
+            Teléfono <span class="font-normal normal-case tracking-normal text-ink-400">(opcional)</span>
+          </label>
+          <input id="telefono" class="field" [(ngModel)]="form.telefono"
+                 maxlength="30" inputmode="tel" placeholder="999 888 777" />
+          @if (errorTelefono()) {
+            <p class="hint-error">{{ errorTelefono() }}</p>
+          }
         </div>
 
         <div>
@@ -236,6 +288,63 @@ import { ModalComponent } from '../../shared/ui/modal.component';
           <button type="button" class="btn-secondary" (click)="modalUsuario.set(false)">Cancelar</button>
           <button type="button" class="btn-primary" [disabled]="guardando()" (click)="guardarUsuario()">
             {{ editando() ? 'Actualizar' : 'Crear usuario' }}
+          </button>
+        </div>
+      </div>
+    </app-modal>
+
+    <!-- Modal restablecer contraseña -->
+    <app-modal
+      [abierto]="passwordDe() !== null"
+      titulo="Restablecer contraseña"
+      [subtitulo]="passwordDe()?.nombre ?? ''"
+      (cerrar)="cerrarPassword()"
+    >
+      <div class="space-y-4">
+        <p class="text-[12px] leading-relaxed text-ink-500">
+          El usuario deberá usar esta nueva contraseña en su próximo inicio de sesión.
+          No se puede consultar la anterior: solo se guarda cifrada.
+        </p>
+
+        <div>
+          <div class="flex items-baseline justify-between">
+            <label for="nuevaPassword" class="label">Nueva contraseña</label>
+            <span class="text-[10px] uppercase tracking-[0.1em] text-ink-400">Mínimo 8</span>
+          </div>
+          <input
+            id="nuevaPassword"
+            type="text"
+            class="field font-mono"
+            maxlength="72"
+            autocomplete="new-password"
+            placeholder="Mínimo 8 caracteres"
+            [(ngModel)]="nuevaPassword"
+          />
+          @if (errorPasswordNueva()) {
+            <p class="hint-error">{{ errorPasswordNueva() }}</p>
+          }
+        </div>
+
+        <div>
+          <label for="repetirPassword" class="label">Repetir contraseña</label>
+          <input
+            id="repetirPassword"
+            type="text"
+            class="field font-mono"
+            maxlength="72"
+            autocomplete="new-password"
+            placeholder="Repite la contraseña"
+            [(ngModel)]="repetirPassword"
+          />
+          @if (errorRepetir()) {
+            <p class="hint-error">{{ errorRepetir() }}</p>
+          }
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" class="btn-secondary" (click)="cerrarPassword()">Cancelar</button>
+          <button type="button" class="btn-primary" [disabled]="guardandoPassword()" (click)="guardarPassword()">
+            {{ guardandoPassword() ? 'Guardando...' : 'Cambiar contraseña' }}
           </button>
         </div>
       </div>
@@ -284,6 +393,20 @@ export class AdminUsuariosPage implements OnInit {
   readonly usuarioEstado = signal<Usuario | null>(null);
   readonly guardando = signal(false);
 
+  // ---- Restablecer contraseña ----
+  readonly passwordDe = signal<Usuario | null>(null);
+  readonly guardandoPassword = signal(false);
+  nuevaPassword = '';
+  repetirPassword = '';
+
+  // ---- Errores de validación del formulario ----
+  readonly errorNombre = signal('');
+  readonly errorEmail = signal('');
+  readonly errorPassword = signal('');
+  readonly errorTelefono = signal('');
+  readonly errorPasswordNueva = signal('');
+  readonly errorRepetir = signal('');
+
   motivoEstado = '';
 
   form: {
@@ -291,9 +414,10 @@ export class AdminUsuariosPage implements OnInit {
     email: string;
     password: string;
     telefono: string;
+    fotoUrl: string;
     roles: string[];
     sedes: number[];
-  } = { nombre: '', email: '', password: '', telefono: '', roles: [], sedes: [] };
+  } = { nombre: '', email: '', password: '', telefono: '', fotoUrl: '', roles: [], sedes: [] };
 
   readonly tabs = [
     { valor: 'usuarios', etiqueta: 'Usuarios' },
@@ -357,43 +481,100 @@ export class AdminUsuariosPage implements OnInit {
 
   abrirCrear(): void {
     this.editando.set(null);
-    this.form = { nombre: '', email: '', password: '', telefono: '', roles: [], sedes: [] };
+    this.limpiarErrores();
+    this.form = { nombre: '', email: '', password: '', telefono: '', fotoUrl: '', roles: [], sedes: [] };
     this.modalUsuario.set(true);
   }
 
   abrirEditar(u: Usuario): void {
     this.editando.set(u);
+    this.limpiarErrores();
     this.form = {
       nombre: u.nombre,
       email: u.email,
       password: '',
       telefono: u.telefono ?? '',
+      fotoUrl: u.fotoUrl ?? '',
       roles: u.roles.map((r) => r.nombre),
       sedes: u.sedes.map((s) => s.id),
     };
     this.modalUsuario.set(true);
   }
 
-  guardarUsuario(): void {
-    if (this.guardando()) return;
+  private limpiarErrores(): void {
+    this.errorNombre.set('');
+    this.errorEmail.set('');
+    this.errorPassword.set('');
+    this.errorTelefono.set('');
+  }
 
-    if (!this.form.nombre.trim()) {
-      this.notify.error('El nombre es obligatorio.');
-      return;
+  /**
+   * Valida los datos del formulario y devuelve true si son correctos.
+   *
+   * Las reglas replican las anotaciones del backend (`AuthDtos`): si aquí se
+   * permite algo que el servidor rechaza, el usuario recibe un error genérico.
+   */
+  private validarFormulario(): boolean {
+    this.limpiarErrores();
+
+    const nombre = this.form.nombre.trim();
+    let valido = true;
+
+    if (nombre.length < 3) {
+      this.errorNombre.set('El nombre debe tener al menos 3 caracteres.');
+      valido = false;
+    } else if (nombre.length > 100) {
+      this.errorNombre.set('El nombre no puede superar los 100 caracteres.');
+      valido = false;
+    } else if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/.test(nombre)) {
+      this.errorNombre.set('Solo se admiten letras, espacios y guiones.');
+      valido = false;
     }
+
+    const telefono = this.form.telefono.trim();
+    if (telefono && !/^[+]?[0-9\s()-]{6,30}$/.test(telefono)) {
+      this.errorTelefono.set('Teléfono inválido. Usa solo números, por ejemplo 999 888 777.');
+      valido = false;
+    }
+
+    if (!this.editando()) {
+      const email = this.form.email.trim();
+      if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(email)) {
+        this.errorEmail.set('Ingresa un correo válido, por ejemplo usuario@hotel.com');
+        valido = false;
+      }
+
+      if (this.form.password.length < 8) {
+        this.errorPassword.set('La contraseña debe tener al menos 8 caracteres.');
+        valido = false;
+      } else if (this.form.password.length > 72) {
+        this.errorPassword.set('La contraseña no puede superar los 72 caracteres.');
+        valido = false;
+      }
+    }
+
     if (this.form.roles.length === 0) {
       this.notify.error('Asigna al menos un rol.');
-      return;
+      valido = false;
     }
+
+    return valido;
+  }
+
+  guardarUsuario(): void {
+    if (this.guardando()) return;
+    if (!this.validarFormulario()) return;
 
     this.guardando.set(true);
     const existente = this.editando();
+    const telefono = this.form.telefono.trim();
 
     if (existente) {
       this.admin
         .actualizarUsuario(existente.id, {
           nombre: this.form.nombre.trim(),
-          telefono: this.form.telefono || undefined,
+          telefono: telefono || undefined,
+          fotoUrl: this.form.fotoUrl || undefined,
           roles: this.form.roles,
           sedes: this.form.sedes,
         })
@@ -402,17 +583,11 @@ export class AdminUsuariosPage implements OnInit {
           error: (err) => this.fallo(err, 'No se pudo actualizar.'),
         });
     } else {
-      if (!this.form.email.trim() || this.form.password.length < 8) {
-        this.guardando.set(false);
-        this.notify.error('Correo válido y contraseña de al menos 8 caracteres.');
-        return;
-      }
-
       const request: CrearUsuarioRequest = {
         nombre: this.form.nombre.trim(),
-        email: this.form.email.trim(),
+        email: this.form.email.trim().toLowerCase(),
         password: this.form.password,
-        telefono: this.form.telefono || undefined,
+        telefono: telefono || undefined,
         roles: this.form.roles,
         sedes: this.form.sedes,
       };
@@ -422,6 +597,70 @@ export class AdminUsuariosPage implements OnInit {
         error: (err) => this.fallo(err, 'No se pudo crear el usuario.'),
       });
     }
+  }
+
+  // ---- Restablecer contraseña ----
+
+  abrirPassword(): void {
+    const u = this.editando();
+    if (!u) return;
+
+    this.nuevaPassword = '';
+    this.repetirPassword = '';
+    this.errorPasswordNueva.set('');
+    this.errorRepetir.set('');
+    this.passwordDe.set(u);
+  }
+
+  cerrarPassword(): void {
+    this.passwordDe.set(null);
+    this.nuevaPassword = '';
+    this.repetirPassword = '';
+  }
+
+  guardarPassword(): void {
+    const u = this.passwordDe();
+    if (!u || this.guardandoPassword()) return;
+
+    this.errorPasswordNueva.set('');
+    this.errorRepetir.set('');
+
+    const nueva = this.nuevaPassword;
+
+    if (nueva.length < 8) {
+      this.errorPasswordNueva.set('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (nueva.length > 72) {
+      this.errorPasswordNueva.set('La contraseña no puede superar los 72 caracteres.');
+      return;
+    }
+    if (nueva !== this.repetirPassword) {
+      this.errorRepetir.set('Las contraseñas no coinciden.');
+      return;
+    }
+    if (nueva === 'Hotel2026') {
+      this.errorPasswordNueva.set(
+        'Esa es la contraseña de demostración: elige una distinta por seguridad.',
+      );
+      return;
+    }
+
+    this.guardandoPassword.set(true);
+
+    this.admin.resetPassword(u.id, nueva).subscribe({
+      next: () => {
+        this.guardandoPassword.set(false);
+        this.cerrarPassword();
+        this.notify.exito(`Contraseña de ${u.nombre} actualizada.`);
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.guardandoPassword.set(false);
+        this.errorPasswordNueva.set(
+          err?.error?.message ?? 'No se pudo cambiar la contraseña.',
+        );
+      },
+    });
   }
 
   abrirEstado(u: Usuario): void {

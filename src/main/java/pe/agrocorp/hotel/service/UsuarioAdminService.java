@@ -10,6 +10,7 @@ import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.mapper.DtoMapper;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.*;
+import pe.agrocorp.hotel.security.SecurityUtils;
 
 import java.util.HashSet;
 import java.util.List;
@@ -18,7 +19,11 @@ import java.util.Set;
 /** CRUD de usuarios, roles y sedes (panel ADMIN). */
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class UsuarioAdminService {
+
+    /** Contraseña del seed de demostración: nunca debe quedar en uso. */
+    private static final String PASSWORD_DEMO = "Hotel2026";
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -112,14 +117,59 @@ public class UsuarioAdminService {
         return mapper.toDto(usuarioRepository.save(usuario));
     }
 
+    /**
+     * Restablece la contraseña de un usuario (solo ADMIN).
+     *
+     * Reglas:
+     *  - mínimo 8 y máximo 72 (límite de bcrypt: más allá se trunca en silencio);
+     *  - no puede ser la contraseña de demostración del seed;
+     *  - no puede repetir la actual (se comprueba contra el hash).
+     */
     @Transactional
     public UsuarioDto resetearPassword(Long id, String passwordNueva) {
-        if (passwordNueva == null || passwordNueva.length() < 8) {
+        if (passwordNueva == null || passwordNueva.isBlank()) {
+            throw new BusinessException("La contrasena es obligatoria",
+                    HttpStatus.BAD_REQUEST, "PASSWORD_REQUERIDA");
+        }
+
+        String limpia = passwordNueva.trim();
+
+        if (limpia.length() < 8) {
             throw new BusinessException("La contrasena debe tener al menos 8 caracteres",
                     HttpStatus.BAD_REQUEST, "PASSWORD_CORTA");
         }
+
+        // bcrypt solo usa los primeros 72 bytes: aceptar más daría una falsa
+        // sensación de seguridad y además rompería el login por truncamiento.
+        if (limpia.length() > 72) {
+            throw new BusinessException("La contrasena no puede superar los 72 caracteres",
+                    HttpStatus.BAD_REQUEST, "PASSWORD_LARGA");
+        }
+
+        if (PASSWORD_DEMO.equals(limpia)) {
+            throw new BusinessException(
+                    "No se puede usar la contrasena de demostracion",
+                    HttpStatus.BAD_REQUEST, "PASSWORD_INSEGURA");
+        }
+
         Usuario usuario = buscar(id);
-        usuario.setPassword(passwordEncoder.encode(passwordNueva));
+
+        if (passwordEncoder.matches(limpia, usuario.getPassword())) {
+            throw new BusinessException(
+                    "La nueva contrasena debe ser distinta de la actual",
+                    HttpStatus.BAD_REQUEST, "PASSWORD_SIN_CAMBIOS");
+        }
+
+        usuario.setPassword(passwordEncoder.encode(limpia));
+
+        // Al cambiar la contraseña se libera cualquier bloqueo por intentos:
+        // el usuario no debería quedar castigado con una clave nueva.
+        usuario.setIntentosFallidos(0);
+        usuario.setNivelBloqueo((short) 0);
+        usuario.setBloqueadoHasta(null);
+
+        log.info("Contrasena restablecida para el usuario {} por {}", id, SecurityUtils.id());
+
         return mapper.toDto(usuarioRepository.save(usuario));
     }
 
