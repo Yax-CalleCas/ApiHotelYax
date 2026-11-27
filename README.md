@@ -2,16 +2,19 @@
 
 Sistema de administración hotelera multi-sede con reservas, check-in/out,
 folio, pagos, servicio a la habitación y reportes. Backend que consume la app
-iOS (SwiftUI) y un frontend Angular.
+iOS (SwiftUI).
 
-**Stack:** Java 25 · Spring Boot 4.1.2 · PostgreSQL 18 · Flyway · JWT ·
-Firebase Auth · Testcontainers · Docker
+**Stack:** Java 25 · Spring Boot 4.1.2 · PostgreSQL 18 (Neon en la nube) ·
+Flyway · JWT · Firebase Auth · Testcontainers · Docker
 
 ```
-Backend Spring Boot  ←→  PostgreSQL 18
+Backend Spring Boot  ←→  PostgreSQL 18 (Neon)
         ↕
    App iOS (SwiftUI)
 ```
+
+> Este repositorio contiene **solo el backend**. El frontend Angular vive en
+> su propio proyecto.
 
 ---
 
@@ -20,7 +23,7 @@ Backend Spring Boot  ←→  PostgreSQL 18
 1. [Arranque](#1-arranque)
 2. [Usuarios demo](#2-usuarios-demo)
 3. [Roles y permisos](#3-roles-y-permisos-rbac)
-4. [Modelo de datos](#4-modelo-de-datos-30-tablas)
+4. [Modelo de datos](#4-modelo-de-datos-35-tablas)
 5. [Reglas de negocio en PostgreSQL](#5-reglas-de-negocio-blindadas-en-postgresql)
 6. [Flujo de reserva](#6-flujo-de-reserva)
 7. [API](#7-api)
@@ -39,36 +42,100 @@ Backend Spring Boot  ←→  PostgreSQL 18
 
 ### Local
 
-```bash
-# Base de datos
-createdb hotelmg
-# o: psql -U postgres -c "CREATE DATABASE hotelmg;"
+Necesitas **JDK 25** y un PostgreSQL (local o el mismo Neon). Con Docker es
+lo más rápido:
 
-# Arrancar (Flyway crea el esquema; el seeder carga datos demo)
-export JAVA_HOME=/ruta/al/jdk-25      # o jdk-26
+```bash
+# 1) Base de datos local
+docker run -d --name hotel-db -p 5432:5432 \
+  -e POSTGRES_DB=hotelmg -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=p12345 \
+  postgres:18
+
+# 2) Arrancar (Flyway crea el esquema; el seeder carga datos demo)
+export JAVA_HOME=/ruta/al/jdk-25
 ./mvnw spring-boot:run
 
 # API en http://localhost:8082
 ```
 
-### Nube (Render)
+> Sin Docker: `createdb hotelmg` o
+> `psql -U postgres -c "CREATE DATABASE hotelmg;"` y ajusta
+> `SPRING_DATASOURCE_URL` si tu usuario/clave no son `postgres`/`p12345`.
 
-El repositorio incluye `Dockerfile` y `render.yaml`. Para desplegar:
+Para usar Neon también en local (sin instalar PostgreSQL):
 
-1. Render Dashboard → **New → Blueprint** → conecta este repositorio.
-2. Render lee `render.yaml` y crea el servicio web y la base de datos.
-3. Rellena las variables marcadas como secretas en el panel.
+```bash
+export PGHOST=<REDACTED>
+export PGUSER=<REDACTED>
+export PGPASSWORD=<REDACTED>
+./mvnw spring-boot:run
+```
 
-| Variable | Obligatoria en nube | Notas |
+En ese caso `DatabaseUrl` traduce las variables `PG*` a JDBC y `sslmode=require`
+automáticamente.
+
+### Nube (Render + Neon)
+
+El despliegue son **dos piezas**: el backend en Render (Docker) y la base de
+datos en Neon. El repositorio ya trae todo configurado; solo hay que conectar
+el servicio y, si se quiere, fijar los secretos en el panel.
+
+**Paso a paso**
+
+1. Render Dashboard → **New → Blueprint** → conecta `Yax-CalleCas/ApiHotelYax`.
+2. Render lee `render.yaml` y crea el servicio web `hotel-pms-api` (plan free,
+   región Oregon, health check en `/actuator/health`).
+3. En **Environment** completa lo marcado como secreto (ver tabla).
+4. **Manual Deploy → Deploy latest commit**.
+5. Cuando el log muestre `Started HotelApplication` y el health check pase a
+   verde, la API queda en `https://apihotelyax.onrender.com`.
+
+> El plan free **duerme el servicio tras un rato sin tráfico**: la primera
+> petición puede tardar 50 s o más. Es normal, no es un error del despliegue.
+
+**La conexión a Neon**
+
+`src/main/resources/application-cloud.yaml` ya trae la cadena del proyecto:
+
+```
+jdbc:postgresql://<REDACTED>/neondb?sslmode=require
+usuario: <REDACTED>   (o DB_USER / PGUSER)
+```
+
+Si cambias de proyecto en Neon, actualiza esa URL (o define `DATABASE_URL` /
+`PGHOST` en Render). Al arrancar, `config/DatabaseUrl` **prueba la conexión
+real** de cada variable: si una quedó apuntando a una base ya eliminada, la
+descarta y usa la del repositorio en vez de tumbar el arranque. Así una
+variable vieja en el panel no vuelve a romper el deploy.
+
+> Neon exige TLS (`sslmode=require`) y el pool está limitado a 5 conexiones con
+> renovación a los 4 minutos, para no agotar el cupo del plan gratuito.
+
+**Variables de entorno en Render**
+
+| Variable | Obligatoria | Defecto / notas |
 |---|---|---|
-| `JDBC_DATABASE_URL` | Sí | `jdbc:postgresql://host:5432/base?sslmode=require` |
-| `DB_USER` / `DB_PASSWORD` | Sí | Las entrega Render |
-| `JWT_SECRET` | Sí | **≥32 caracteres**; se genera automáticamente. Sin ella el arranque falla |
-| `APP_CORS_ORIGINS` | Sí | Dominios permitidos separados por coma. `*` aborta el arranque en `cloud`/`prod` |
+| `SPRING_PROFILES_ACTIVE` | Sí | `cloud` (ya viene en `render.yaml`) |
+| `DATABASE_URL` | No | Cadena de Neon (`postgresql://…`). Tiene prioridad sobre la URL del YAML |
+| `PGHOST` / `PGUSER` / `PGPASSWORD` | No | Formato de Neon; se traducen a JDBC al arrancar |
+| `DB_USER` / `DB_PASSWORD` | No | Credenciales si la URL no las incluye. Defecto: `<REDACTED>` |
+| `JWT_SECRET` | Recomendada | **≥32 caracteres**. Se genera en `render.yaml`; si falta, se usa un UUID aleatorio por arranque y los tokens caducan al reiniciar |
+| `APP_CORS_ORIGINS` | No | Dominios separados por coma. **`*` aborta el arranque** en `cloud`/`prod` |
+| `APP_SEED_ENABLED` | No | `true` carga los usuarios demo la primera vez |
+| `PAGO_QR_HABILITADO` | No | `true` en `render.yaml` (pasarela simulada, sin dinero real) |
+| `PAGO_QR_SECRETO` | No | Lo genera `render.yaml`; sin él no se pueden firmar QR |
 | `FIREBASE_CREDENTIALS` | No | Ruta al service account; sin él el login social queda deshabilitado (no hay modo mock en nube) |
 | `FIREBASE_PROJECT_ID` | No | ID del proyecto Firebase |
-| `FIREBASE_MOCK` | No | Solo desarrollo. `true` acepta cualquier token y el email del body |
-| `APP_SEED_ENABLED` | No | `true` para cargar datos demo la primera vez |
+
+**Solución de problemas del deploy**
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| El deploy falla a los ~3 min y el log no muestra `Started` | No conecta a la base (URL vieja o credenciales) | Revisa el log: `DatabaseUrl` indica qué conexión descartó y cuál usó |
+| `FATAL: password authentication failed` | Clave de Neon rotada | Actualiza `DB_PASSWORD`/`PGPASSWORD` en Render |
+| `too many connections` | Varias instancias o pool grande | El perfil cloud ya limita el pool a 5 |
+| Health check en rojo pero el log dice `Started` | Seed inicial aún corriendo (tarda ~1 min la primera vez) | Espera el siguiente deploy o sube el margen del health check |
+| `app.cors.origins debe listar dominios explícitos` | `APP_CORS_ORIGINS=*` | Usa los dominios reales |
 
 ### Variables de entorno (local)
 
@@ -82,7 +149,26 @@ El repositorio incluye `Dockerfile` y `render.yaml`. Para desplegar:
 | `APP_SEED_ENABLED` | `true` | `false` en producción |
 | `HOTEL_DEPOSITO_PORCENTAJE` | `50` | |
 | `HOTEL_RESERVA_EXPIRACION_MINUTOS` | `30` | Libera reservas sin depósito |
-| `SERVER_PORT` | `8082` | |
+| `SERVER_PORT` / `PORT` | `8082` | `PORT` lo inyecta Render |
+| `APP_CORS_ORIGINS` | localhost:4200 / 8100 | Dominios separados por coma |
+
+### Docker
+
+```bash
+# Construir y ejecutar como en Render
+docker build -t hotel-api .
+docker run --rm -p 8082:8082 \
+  -e SPRING_PROFILES_ACTIVE=cloud \
+  -e PGHOST=<REDACTED> \
+  -e PGUSER=<REDACTED> \
+  -e PGPASSWORD=<REDACTED> \
+  hotel-api
+```
+
+La imagen es multi-etapa: `maven:3.9-eclipse-temurin-25` compila y
+`eclipse-temurin:25-jre` ejecuta con usuario sin privilegios. El heap se
+ajusta al 70% de la memoria del contenedor con SerialGC, pensado para el plan
+free de Render (512 MB).
 
 ---
 
@@ -161,7 +247,7 @@ Los roles son **datos**, no un `enum`. El admin puede crear roles nuevos desde
 
 ---
 
-## 4. Modelo de datos (30 tablas)
+## 4. Modelo de datos (35 tablas)
 
 ```
 ORGANIZACIÓN                    INVENTARIO
@@ -169,22 +255,26 @@ ORGANIZACIÓN                    INVENTARIO
 ├─ usuarios                     ├─ categorias_habitacion
 ├─ roles                        ├─ habitaciones
 ├─ permisos                     ├─ habitacion_estado_log (inmutable)
-├─ rol_permiso                  └─ temporadas / tarifas
-├─ usuario_sede
-├─ usuario_rol                  RESERVAS
-├─ intento_login (inmutable)    ├─ reservas
-├─ dispositivo_push             ├─ reserva_habitaciones ← EXCLUDE anti-sobreventa
-└─ notificaciones               └─ politicas_cancelacion
-
-ESTADÍA                         CUENTA
-├─ estadias                     ├─ folios
-└─ estadia_huespedes ← EXCLUDE ├─ cargos_folio
-                                ├─ pagos
-OPERACIÓN                       └─ pago_eventos (inmutable)
-├─ tareas_limpieza
-├─ incidencias_mantenimiento
-├─ parametros
-└─ auditoria_eventos (inmutable)
+├─ rol_permiso                  ├─ temporadas / tarifas
+├─ usuario_sede                 └─ imagenes
+├─ usuario_rol
+├─ intento_login (inmutable)    RESERVAS
+├─ dispositivo_push             ├─ reservas
+└─ notificaciones               ├─ reserva_habitaciones ← EXCLUDE anti-sobreventa
+                                ├─ huespedes
+ESTADÍA                         └─ politicas_cancelacion
+├─ estadias
+└─ estadia_huespedes ← EXCLUDE   SERVICIOS
+                                ├─ productos
+CUENTA                          ├─ solicitudes_consumo
+├─ folios                       └─ solicitud_consumo_items
+├─ cargos_folio
+├─ pagos                        OPERACIÓN
+└─ pago_eventos (inmutable)     ├─ tareas_limpieza
+                                ├─ incidencias_mantenimiento
+                                ├─ resenas
+                                ├─ parametros
+                                └─ auditoria_eventos (inmutable)
 ```
 
 ### Decisiones clave
@@ -340,6 +430,10 @@ reservas antiguas.
 | GET | `/api/sedes` | Sedes activas con foto |
 | GET | `/api/categorias?sedeId=` | Categorías con precio base y foto |
 | GET | `/api/disponibilidad?sedeId=&checkIn=&checkOut=` | Oferta por fechas (incluye foto y descripción) |
+| GET | `/api/imagenes/{id}` | Foto del catálogo (binario, cacheable) |
+| GET | `/api/resenas` | Reseñas visibles de la portada |
+| GET | `/pago/qr/{token}` | Página de la pasarela simulada (se abre escaneando el QR) |
+| POST | `/pago/qr/{token}/confirmar` | Confirma el pago simulado (valida el token en el servidor) |
 
 ### Autenticado
 
@@ -353,8 +447,15 @@ reservas antiguas.
 | POST | `/api/reservas/{id}/cancelar` |
 | GET | `/api/reservas/{id}/folio` |
 | POST | `/api/reservas/{id}/pagos` |
+| GET | `/api/reservas/{reservaId}/pago/qr` | Intención de pago con QR (JSON con URL) |
+| GET | `/api/reservas/{reservaId}/qr` | PNG del QR para mostrar en la app |
+| GET | `/api/reservas/{reservaId}/resena` | Estado: ¿puede opinar?, ¿ya lo hizo? |
+| POST | `/api/reservas/{reservaId}/resena` | Publicar reseña de una estancia completada |
+| GET | `/api/resenas/mias` | Mis reseñas |
 | GET | `/api/notificaciones` |
 | POST | `/api/notificaciones/{id}/leer` |
+| POST | `/api/imagenes` | Subir foto (multipart, protegido) |
+| DELETE | `/api/imagenes/{id}` | Borrar foto (protegido) |
 
 ### Servicio a la habitación (cliente)
 
@@ -394,6 +495,7 @@ reservas antiguas.
 | PATCH | `/api/housekeeping/tareas/{id}` |
 | GET | `/api/reportes/dashboard?sedeId=` |
 | GET | `/api/reportes/ocupacion?...` |
+| PATCH | `/api/resenas/{id}/visibilidad` | Moderar reseña (ocultar/mostrar) |
 
 ### Admin
 
@@ -507,21 +609,33 @@ dos veces. **La app debe generar la key una vez y conservarla.**
 | Clase | Qué prueba |
 |---|---|
 | `ContextoTest` | Arranque con Flyway + validate + seeder |
-| `EsquemaIntegridadTest` | Anti-sobreventa, fechas, inmutabilidad, saldo, unicidad |
-| `ReservaFlujoTest` | Depósito 50%, check-in sin pago, check-out con saldo, flujo completo, idempotencia, disponibilidad, reembolso, RBAC |
+| `EsquemaIntegridadTest` | Anti-sobreventa, fechas invertidas, auditoría inmutable, saldo por trigger, unicidad |
+| `ReservaFlujoTest` | Depósito 50%, check-in/out, saldo, idempotencia, disponibilidad, reembolso, QR, RBAC |
+| `PagoConcurrenciaTest` | 8 cobros/aprobaciones simultáneas → un solo pago; QR concurrente reutiliza el pago |
+| `PagoQrTokensTest` | Firma HMAC: token válido, manipulado, otro secreto, expirado, sin datos personales |
+| `SeguridadTest` | Login, bloqueo por intentos, token inválido, rutas protegidas |
+| `PasswordAdminTest` | Cambio de contraseña: largo, demo, repetida, libera bloqueo |
+| `ImagenServiceTest` | Reducción de fotos, sin ampliar, deduplicación por contenido, archivos no válidos |
+| `ResenaTest` | Solo estancias completadas, una por reserva, ajenas, moderación |
+| `AbstractIntegrationTest` | Base común: Testcontainers PostgreSQL 18 o PostgreSQL local |
 
 Las pruebas usan **Testcontainers con PostgreSQL 18 real**: las restricciones
 de exclusión no existen en H2 y no se pueden simular con mocks.
+
+Si no hay Docker disponible, la suite usa un PostgreSQL local indicado por
+`TEST_PG_URL`, `TEST_PG_USER` y `TEST_PG_PASSWORD` (ver
+`src/test/resources/application-test.yaml`).
 
 ---
 
 ## 10. Fotos del catálogo
 
 Las sedes y las categorías de habitación tienen una columna `imagen_url`.
-El frontend sirve las fotos desde `frontend/public/img/`:
+Las fotos se sirven desde el backend (`/api/imagenes/**`, lectura pública,
+subida protegida para admin/gerente) y las rutas se guardan en esa columna:
 
 ```
-frontend/public/img/
+/api/imagenes/...
 ├─ sedes/         piura.jpg · trujillo.jpg · lima.jpg
 └─ habitaciones/  simple.jpg · matrimonial.jpg · suite.jpg · doble.jpg
 ```
@@ -533,7 +647,7 @@ frontend/public/img/
   cada sede, con vista previa y botones de foto sugerida.
 - **Admin → Estructura → Categorías**: permite asignar la foto de cada
   categoría (ruta local o URL externa).
-- Si una sede o categoría no tiene foto, la UI usa un respaldo local por
+- Si una sede o categoría no tiene foto, la UI usa un respaldo por
   ciudad o por nombre de categoría; nunca queda un hueco vacío.
 - `CatalogoSedesSeeder` completa pisos, categorías, habitaciones, temporadas
   y tarifas en **todas** las sedes activas de forma idempotente, con precios
@@ -548,25 +662,26 @@ o cambiar la ruta desde el panel de administración.
 
 ```
 src/main/java/pe/agrocorp/hotel/
-├─ config/       SecurityConfig, DataSeeder, CatalogoSedesSeeder,
+├─ config/       SecurityConfig, DataSeeder, CatalogoSedesSeeder, DatabaseUrl,
 │                AuthProperties, FirebaseProperties, NegocioProperties
 ├─ controller/   Auth, Admin, Inventario, Reserva, Operaciones, Reporte,
-│                WalkIn, ServicioHabitacion, Rooms
+│                WalkIn, ServicioHabitacion, Rooms, Imagen, PagoQr
 ├─ dto/          AuthDtos, InventarioDtos, ReservaDtos, ReporteDtos,
-│                WalkInDtos, ServicioHabitacionDtos, RoomsDtos
+│                WalkInDtos, ServicioHabitacionDtos, RoomsDtos, PagoQrDtos
 ├─ exception/    BusinessException + GlobalExceptionHandler
 ├─ job/          ReservaExpiracionJob
 ├─ mapper/       DtoMapper
-├─ model/        25 entidades (incluye Producto, SolicitudConsumo)
-├─ repository/   23 repositorios
+├─ model/        entidades JPA (incluye Producto, SolicitudConsumo, Resena)
+├─ repository/   repositorios Spring Data
 ├─ security/     JWT, UsuarioPrincipal, SecurityUtils
 └─ service/      Auth, UsuarioAdmin, Inventario, Reserva, Folio,
                  Estadia, Housekeeping, Notificacion, Reporte,
-                 WalkIn, ServicioHabitacion, Rooms, FirebaseToken
+                 WalkIn, ServicioHabitacion, Rooms, FirebaseToken,
+                 PagoQr, Imagen, Resena
 
 src/main/resources/
 ├─ application.yaml             configuracion local
-├─ application-cloud.yaml       perfil para Render
+├─ application-cloud.yaml       perfil para Render + Neon
 ├─ application-prod.yaml        perfil de produccion
 └─ db/migration/
    ├─ V1__esquema_inicial.sql
@@ -574,10 +689,15 @@ src/main/resources/
    ├─ V3__descripcion_cargos_legible.sql
    ├─ V4__anular_cargos_reservas_canceladas.sql
    ├─ V5__servicio_habitacion.sql
-   └─ V6__proveedor_social.sql
+   ├─ V6__proveedor_social.sql
+   ├─ V7__un_deposito_por_reserva.sql
+   ├─ V8__imagenes.sql
+   ├─ V9__resenas.sql
+   ├─ V10__credenciales_version.sql
+   └─ V11__un_pago_abierto_por_reserva.sql
 
-Dockerfile           imagen de despliegue (Java 25)
-render.yaml          blueprint: web + PostgreSQL
+Dockerfile           imagen de despliegue (Java 25, multi-etapa)
+render.yaml          blueprint: servicio web en Render
 ```
 
 ---
@@ -604,6 +724,37 @@ Recepción entrega  →  ENTREGADA
 | Nombre y precio congelados en la línea | Si sube el producto, la solicitud antigua no cambia |
 | Aprobar es idempotente | Reintentar no duplica el cargo |
 | Se anula, nunca se borra | Trazabilidad contable |
+
+### Pago con QR (pasarela simulada)
+
+**No mueve dinero real.** Reproduce el flujo de una pasarela de verdad para
+demostrar el ciclo completo sin depender de un proveedor externo:
+
+```
+1. Cliente pide pagar     → POST/GET /api/reservas/{id}/pago/qr
+                            crea un pago PENDIENTE con el monto exacto
+2. Recibe un enlace       → /pago/qr/{token}  (token firmado con HMAC)
+3. Escanea y abre         → página servida por el backend
+4. Confirma               → POST /pago/qr/{token}/confirmar
+                            el SERVIDOR valida y aprueba el pago
+```
+
+**Garantías del token:**
+
+| Propiedad | Cómo |
+|---|---|
+| Opaco | Solo lleva `pagoId` y expiración; ni montos ni datos personales |
+| Infalsificable | HMAC-SHA256 con `PAGO_QR_SECRETO` |
+| Caducable | 30 min (`PAGO_QR_VALIDEZ_MINUTOS`) |
+| De un solo uso | El pago aprobado no se puede volver a confirmar |
+| Un pago abierto por reserva | Índice único a nivel de base de datos |
+
+La confirmación **nunca** ocurre en el dispositivo: si el cliente pudiera
+marcar el pago como pagado desde la app, el QR no sería prueba de nada. Al
+conectar Mercado Pago, el paso 4 lo haría el webhook del proveedor.
+
+> En `cloud`/`prod` viene **deshabilitado** por defecto (`PAGO_QR_HABILITADO`).
+> En el blueprint de Render se activa a propósito porque es una demo.
 
 ---
 
@@ -647,8 +798,10 @@ El último caso es el crítico: **nunca se vincula automáticamente por email**.
 Si existe una cuenta con contraseña, el usuario debe iniciar sesión normal y
 vincular Facebook desde su perfil.
 
-Si `app.firebase.credentials` está vacío, la verificación funciona en **modo
-mock** (desarrollo sin credenciales).
+Si `app.firebase.credentials` está vacío, el login social **se deshabilita** en
+los perfiles `cloud`/`prod` (falla cerrado, nunca acepta un token sin firmar).
+En desarrollo, `FIREBASE_MOCK=true` permite probar el flujo con el email del
+body sin verificar nada: **nunca en producción**.
 
 ---
 
@@ -662,57 +815,3 @@ mock** (desarrollo sin credenciales).
 | Facturación electrónica SUNAT | Fuera de alcance |
 | Channel manager (Booking, Expedia) | Integración externa |
 | Night audit automático | El cargo por noche ya existe; falta el cierre diario programado |
-
----
-
-## 16. Compilar la app iOS desde la VM macOS
-
-La carpeta compartida de VMware (HGFS) **no sirve para compilar**: no soporta
-crear bundles `.xcodeproj` (I/O error) ni enlaces de SwiftPM. Se trabaja sobre
-una copia local y se sincroniza.
-
-```bash
-# 1) Una sola vez: copia local + primer .xcodeproj
-bash "/Volumes/VMware Shared Folders/hotel/preparar-proyecto-local.sh"
-
-# 2) Tras cada cambio hecho en Windows
-bash "/Volumes/VMware Shared Folders/hotel/sync-desde-share.sh"
-
-# 3) Abrir SIEMPRE la copia local, nunca el share
-open "$HOME/Proyectos/ios-hotel/HotelApp.xcodeproj"
-```
-
-### Por qué el script borra y regenera el proyecto
-
-`xcodegen generate` reescribe el `.xcodeproj`. Ese bundle contiene
-`project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, que es donde
-están fijadas las versiones de Firebase y Facebook. Al borrarlo sin respaldo,
-Xcode arranca sin grafo de paquetes y muestra:
-
-```
-Missing package product 'FirebaseCore'
-Missing package product 'FirebaseAuth'
-Missing package product 'FirebaseAnalytics'
-Missing package product 'FirebaseCrashlytics'
-Missing package product 'FacebookLogin'
-```
-
-Por eso tanto `preparar-proyecto-local.sh` como `sync-desde-share.sh`
-respaldan el `Package.resolved` en `$HOME/Proyectos/.hotel-Package.resolved.json`,
-lo restauran tras `xcodegen generate` y después ejecutan
-`xcodebuild -resolvePackageDependencies`. Si quieres versionar las versiones
-fijadas, copia ese archivo a `ios-hotel/SwiftPM/Package.resolved`
-(la regla `!ios-hotel/SwiftPM/Package.resolved` del `.gitignore` ya lo permite).
-
-### Si aun así aparecen los 5 errores
-
-```bash
-# Desde Xcode: File > Packages > Reset Package Caches, luego Resolve
-xcodebuild -resolvePackageDependencies -project HotelApp.xcodeproj -scheme HotelApp
-```
-
-Si falla, el log dice el motivo real (normalmente red de la VM):
-
-```bash
-git ls-remote https://github.com/firebase/firebase-ios-sdk >/dev/null && echo OK
-```
