@@ -20,8 +20,8 @@ spring:
     # con DATABASE_URL o con PGHOST/PGUSER/PGPASSWORD; esas variables, al
     # traducirse en DatabaseUrl, tienen prioridad sobre este archivo.
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://<REDACTED>/neondb?sslmode=require}
-    username: ${DB_USER:<REDACTED>}
-    password: ${DB_PASSWORD:<REDACTED>}
+    username: ${DB_USER:${PGUSER:<REDACTED>}}
+    password: ${DB_PASSWORD:${PGPASSWORD:<REDACTED>}}
     hikari:
       # Neon (plan gratuito) limita las conexiones simultaneas: un pool
       # grande agota el cupo y tumba el servicio con "too many connections".
