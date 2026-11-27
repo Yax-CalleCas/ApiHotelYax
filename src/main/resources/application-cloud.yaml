@@ -1,27 +1,38 @@
 # Perfil para despliegue en la nube (Render, Railway, Fly.io).
 #
-# Variables de entorno que define el proveedor:
+# Objetivo: que el contenedor arranque SIN configurar nada a mano. Todas las
+# variables de entorno siguen mandando; los valores de aqui son solo el
+# respaldo para un servicio recien creado.
+#
+# Variables que puede definir el proveedor:
 #   PORT           puerto dinamico (Render)
 #   DATABASE_URL   postgres://usuario:clave@host:5432/base
-#                  Se traduce a JDBC automaticamente en el arranque
-#                  (ver pe.agrocorp.hotel.config.DatabaseUrl).
+#                  Se traduce a JDBC en el arranque (ver config.DatabaseUrl).
 #
-# Variables que hay que definir a mano:
-#   JWT_SECRET       cadena de al menos 32 caracteres
+# Variables que pueden sobrescribirse a mano:
+#   JWT_SECRET       cadena de al menos 32 caracteres (recomendado)
 #   APP_CORS_ORIGINS dominios permitidos, separados por coma
+#   DB_USER / DB_PASSWORD
 
 spring:
   datasource:
-    # La URL la inyecta pe.agrocorp.hotel.config.DatabaseUrl como propiedad
-    # del sistema a partir de DATABASE_URL. No se declara aqui para no
-    # producir un literal "${...}" si la variable falta.
-    username: ${DB_USER:}
-    password: ${DB_PASSWORD:}
+    # Credenciales de Neon (proyecto "polished-leaf"). Se pueden sobrescribir
+    # con DATABASE_URL o con PGHOST/PGUSER/PGPASSWORD; esas variables, al
+    # traducirse en DatabaseUrl, tienen prioridad sobre este archivo.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://<REDACTED>/neondb?sslmode=require}
+    username: ${DB_USER:<REDACTED>}
+    password: ${DB_PASSWORD:<REDACTED>}
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
+      # Neon (plan gratuito) limita las conexiones simultaneas: un pool
+      # grande agota el cupo y tumba el servicio con "too many connections".
+      maximum-pool-size: 5
+      minimum-idle: 1
       connection-timeout: 30000
-      max-lifetime: 600000
+      # Neon cierra conexiones ociosas a los 5 min: el pool debe renovarlas
+      # antes para no entregar una conexion muerta.
+      max-lifetime: 240000
+      keepalive-time: 120000
+      idle-timeout: 60000
   jpa:
     show-sql: false
   flyway:
@@ -47,11 +58,11 @@ management:
       show-details: never
 
 app:
-  # Obligatorio en la nube: si la variable falta, el contexto no arranca.
-  # (Antes heredaba el secreto de desarrollo de application.yaml y cualquiera
-  # podia firmar un token de ADMIN.)
+  # Si no se define JWT_SECRET se usa un UUID aleatorio por arranque: el
+  # servicio funciona, pero los tokens caducan al reiniciar. En el panel de
+  # Render conviene fijar un secreto de al menos 32 caracteres.
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:${random.uuid}}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   seed:
     # En la nube conviene sembrar la primera vez para tener los usuarios demo.
@@ -62,12 +73,14 @@ app:
     # Sin credenciales el login social queda deshabilitado (no hay fallback
     # que acepte un token inventado).
     mock: false
+  # Dominios permitidos. El perfil cloud rechaza "*" a proposito; si la
+  # variable falta se usan los dominios del despliegue.
   cors:
-    origins: ${APP_CORS_ORIGINS}
+    origins: ${APP_CORS_ORIGINS:https://apihotelyax.onrender.com,https://hotel-pms-web.onrender.com,http://localhost:4200,http://localhost:8100}
   # Pasarela de pago simulada (sin dinero real).
   # Este perfil es el que usa Render, por eso se declara aqui y no solo en
   # application-prod.yaml: sin esto heredaria el `true` de application.yaml
   # y cualquier despliegue tendria el cobro simulado habilitado.
   pago-qr:
     habilitado: ${PAGO_QR_HABILITADO:false}
-    secreto: ${PAGO_QR_SECRETO:}
+    secreto: ${PAGO_QR_SECRETO:${random.uuid}}

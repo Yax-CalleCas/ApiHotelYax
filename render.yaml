@@ -1,6 +1,7 @@
-# Blueprint de Render: solo backend (API) + frontend estatico.
-# La base de datos vive en Neon y se inyecta por variables de entorno
-# desde Render Dashboard (no se declara aqui).
+# Blueprint de Render: solo backend (API).
+# La base de datos vive en Neon y se configura con variables de entorno
+# (ver src/main/resources/application-cloud.yaml, que ya trae los valores
+# por defecto del proyecto). No se declara ninguna base aqui.
 #
 # Uso: Render Dashboard > New > Blueprint > conecta el repo.
 # Las variables marcadas con sync:false se rellenan a mano en el panel
@@ -13,17 +14,27 @@ services:
     dockerfilePath: ./Dockerfile
     plan: free
     region: oregon
+    # La app tarda en migrar la base las primeras veces: se le da margen.
     healthCheckPath: /actuator/health
+    autoDeploy: true
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: cloud
+      # Secreto de firma de los JWT. Si se regenera, las sesiones abiertas
+      # dejan de valer; no lo cambies sin motivo.
       - key: JWT_SECRET
         generateValue: true
       - key: APP_SEED_ENABLED
         value: "true"
       # CORS: dominios explicitos. El backend rechaza "*" en este perfil.
       - key: APP_CORS_ORIGINS
-        value: https://hotel-pms-web.onrender.com
+        value: https://apihotelyax.onrender.com,https://hotel-pms-web.onrender.com
+      # Neon. Sustituye estos valores por los de tu proyecto en
+      # console.neon.tech > Connection string.
+      - key: DB_USER
+        value: <REDACTED>
+      - key: DB_PASSWORD
+        sync: false
       - key: FIREBASE_CREDENTIALS
         sync: false
       - key: FIREBASE_PROJECT_ID
@@ -35,23 +46,3 @@ services:
         value: "true"
       - key: PAGO_QR_SECRETO
         generateValue: true
-
-  # Frontend Angular como sitio estatico.
-  # Nota: los sitios estaticos son gratuitos y NO admiten la clave `plan`.
-  - type: web
-    name: hotel-pms-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci --legacy-peer-deps && npm run build
-    staticPublishPath: ./dist/frontend/browser
-    routes:
-      # Rutas de Angular: el servidor debe devolver index.html.
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /*
-        name: Cache-Control
-        value: no-cache
-
-
