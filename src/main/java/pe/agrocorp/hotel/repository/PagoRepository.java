@@ -44,6 +44,21 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
     Optional<Pago> findByIdForUpdate(@Param("id") Long id);
 
     /**
+     * Reserva a la que pertenece un pago, sin bloquear nada.
+     *
+     * Se usa para resolver el orden de bloqueo global (reserva -> folio ->
+     * pago) cuando la operacion arranca desde un {@code pagoId}.
+     */
+    @Query("SELECT p.folio.reserva.id FROM Pago p WHERE p.id = :id")
+    Optional<Long> findReservaIdPorPagoId(@Param("id") Long id);
+
+    @Query("SELECT p.folio.id FROM Pago p WHERE p.id = :id")
+    Optional<Long> findFolioIdPorPagoId(@Param("id") Long id);
+
+    /** Numero de intentos de un tipo de pago en la reserva (sufijo de idempotencia). */
+    long countByFolioReservaIdAndTipo(Long reservaId, String tipo);
+
+    /**
      * Reservas del listado que ya tienen un deposito aprobado.
      * Evita una consulta por reserva al pintar la lista del cliente.
      */

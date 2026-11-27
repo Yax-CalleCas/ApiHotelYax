@@ -61,33 +61,60 @@ public class PagoQrController {
                 .body(png);
     }
 
-    /** Pagina que ve el cliente al escanear el QR. */    @GetMapping(value = "/pago/qr/{token}", produces = MediaType.TEXT_HTML_VALUE)
+    /** Pagina que ve el cliente al escanear el QR. */
+    @GetMapping(value = "/pago/qr/{token}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> pagina(@PathVariable String token) {
         try {
             ResumenQrDto resumen = pagoQrService.resumen(token);
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_HTML)
+                    // El token viaja en la URL: que no se filtre por Referer.
+                    .header("Referrer-Policy", "no-referrer")
                     .body(html(resumen, token, null));
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .contentType(MediaType.TEXT_HTML)
+                    .header("Referrer-Policy", "no-referrer")
                     .body(htmlError(mensajeDe(ex)));
         }
     }
 
-    /** Confirmacion del pago. La valida y ejecuta el servidor. */
+    /**
+     * Confirmacion del pago. La valida y ejecuta el servidor.
+     *
+     * Endpoint publico (se abre desde la camara, sin sesion) y por tanto sin
+     * token CSRF. Para que un sitio ajeno no pueda incrustar el formulario y
+     * disparar la confirmacion, se exige que la peticion venga del propio
+     * origen (cabecera Sec-Fetch-Site). Los navegadores antiguos que no la
+     * envian siguen funcionando: solo se bloquea un origen declarado distinto.
+     */
     @PostMapping(value = "/pago/qr/{token}/confirmar",
             produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> confirmar(@PathVariable String token) {
+    public ResponseEntity<String> confirmar(
+            @PathVariable String token,
+            @RequestHeader(value = "Sec-Fetch-Site", required = false) String fetchSite) {
+
+        if (fetchSite != null && !"same-origin".equals(fetchSite)
+                && !"none".equals(fetchSite)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .contentType(MediaType.TEXT_HTML)
+                    .header("Referrer-Policy", "no-referrer")
+                    .body(htmlError("Esta confirmacion solo puede iniciarse desde "
+                            + "la pagina del enlace de pago."));
+        }
+
         try {
             ResumenQrDto resumen = pagoQrService.confirmar(token);
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_HTML)
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .header("Referrer-Policy", "no-referrer")
                     .body(html(resumen, token, "ok"));
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .contentType(MediaType.TEXT_HTML)
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .header("Referrer-Policy", "no-referrer")
                     .body(htmlError(mensajeDe(ex)));
         }
     }

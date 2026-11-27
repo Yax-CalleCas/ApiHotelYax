@@ -17,6 +17,8 @@ import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.FolioRepository;
 import pe.agrocorp.hotel.repository.PagoRepository;
+import pe.agrocorp.hotel.repository.ReservaRepository;
+import pe.agrocorp.hotel.security.ControlAccesoReserva;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -54,6 +56,7 @@ public class PagoQrService {
 
     private final PagoRepository pagoRepository;
     private final FolioRepository folioRepository;
+    private final ReservaRepository reservaRepository;
     private final FolioService folioService;
     private final PagoQrTokens tokens;
     private final PagoQrProperties props;
@@ -73,11 +76,16 @@ public class PagoQrService {
     public PagoQrDto generarParaReserva(Long reservaId, String urlBase) {
         verificarHabilitado();
 
-        Folio folio = folioRepository.findByReservaId(reservaId)
-                .orElseThrow(() -> new BusinessException("Folio no encontrado para la reserva",
+        // Mismo orden de bloqueo que FolioService: reserva -> folio.
+        Reserva reserva = reservaRepository.findByIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException("Reserva no encontrada",
                         HttpStatus.NOT_FOUND));
 
-        Reserva reserva = folio.getReserva();
+        ControlAccesoReserva.validar(reserva);
+
+        Folio folio = folioRepository.findByReservaIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException(
+                        "Folio no encontrado para la reserva", HttpStatus.NOT_FOUND));
 
         if (EstadoReserva.CANCELADA.equals(reserva.getEstado())) {
             throw new BusinessException("La reserva esta cancelada: no admite pagos",
@@ -86,7 +94,7 @@ public class PagoQrService {
 
         Pago pago = pagoRepository
                 .findFirstByFolioReservaIdAndEstadoInOrderByCreadoEnDesc(reservaId, ABIERTOS)
-                .orElseGet(() -> crearDeposito(reserva));
+                .orElseGet(() -> crearDeposito(reserva, folio));
 
         return construir(pago, urlBase);
     }
@@ -97,7 +105,7 @@ public class PagoQrService {
      * El monto sale del servidor, nunca del cliente: el QR no puede pedir un
      * importe distinto al 50 % configurado.
      */
-    private Pago crearDeposito(Reserva reserva) {
+    private Pago crearDeposito(Reserva reserva, Folio folio) {
         if (pagoRepository.existsByFolioReservaIdAndTipoAndEstado(
                 reserva.getId(), Pago.DEPOSITO, Pago.COMPLETADO)) {
             throw new BusinessException("El deposito de esta reserva ya fue pagado",
@@ -111,16 +119,14 @@ public class PagoQrService {
                     HttpStatus.CONFLICT, "SIN_DEPOSITO");
         }
 
-        Folio folio = folioRepository.findByReservaId(reserva.getId()).orElseThrow();
-
         Pago pago = Pago.builder()
                 .folio(folio)
                 .tipo(Pago.DEPOSITO)
                 .metodo("TARJETA")
                 .monto(monto)
-                // Si dos peticiones generan el QR a la vez, ambas escriben la
-                // misma clave: la segunda choca contra la restriccion unica en
-                // lugar de crear un segundo cobro.
+                // El folio ya esta bloqueado en generarParaReserva(), asi que
+                // dos peticiones no llegan aqui a la vez. La clave unica hace
+                // de red si alguna vez se llamara sin el lock.
                 .idempotencyKey("qr-dep-" + reserva.getId())
                 .build();
 

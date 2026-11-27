@@ -38,8 +38,27 @@ fi
 
 echo "==> Generando .xcodeproj en local"
 cd "$LOCAL"
+
+# Package.resolved vive dentro del .xcodeproj. Si se borra sin respaldo, Xcode
+# pierde las versiones fijadas y aparecen los 5 "Missing package product"
+# (FirebaseCore, FirebaseAuth, FirebaseAnalytics, FirebaseCrashlytics,
+# FacebookLogin). Se respalda y se restaura alrededor de xcodegen.
+RESOLVED_REL="project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+BACKUP="$HOME/Proyectos/.hotel-Package.resolved.json"
+
+if [ -f "HotelApp.xcodeproj/$RESOLVED_REL" ]; then
+  cp -f "HotelApp.xcodeproj/$RESOLVED_REL" "$BACKUP"
+  echo "    Package.resolved respaldado"
+fi
+
 rm -rf HotelApp.xcodeproj
 xcodegen generate
+
+if [ -f "$BACKUP" ]; then
+  mkdir -p "HotelApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+  cp -f "$BACKUP" "HotelApp.xcodeproj/$RESOLVED_REL"
+  echo "    Package.resolved restaurado"
+fi
 
 echo
 echo "===== RESULTADO ====="

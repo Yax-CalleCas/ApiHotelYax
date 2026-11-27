@@ -47,14 +47,23 @@ management:
       show-details: never
 
 app:
+  # Obligatorio en la nube: si la variable falta, el contexto no arranca.
+  # (Antes heredaba el secreto de desarrollo de application.yaml y cualquiera
+  # podia firmar un token de ADMIN.)
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   seed:
     # En la nube conviene sembrar la primera vez para tener los usuarios demo.
     enabled: ${APP_SEED_ENABLED:true}
   firebase:
     credentials: ${FIREBASE_CREDENTIALS:}
     project-id: ${FIREBASE_PROJECT_ID:}
+    # Sin credenciales el login social queda deshabilitado (no hay fallback
+    # que acepte un token inventado).
+    mock: false
   cors:
-    origins: ${APP_CORS_ORIGINS:}
+    origins: ${APP_CORS_ORIGINS}
   # Pasarela de pago simulada (sin dinero real).
   # Este perfil es el que usa Render, por eso se declara aqui y no solo en
   # application-prod.yaml: sin esto heredaria el `true` de application.yaml

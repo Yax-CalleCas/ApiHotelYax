@@ -112,6 +112,9 @@ public class UsuarioAdminService {
             usuario.setBloqueadoHasta(null);
             usuario.setIntentosFallidos(0);
             usuario.setNivelBloqueo((short) 0);
+            // Sube la version para que, si la cuenta se reactiva, el token
+            // emitido antes de la desactivacion no vuelva a servir.
+            usuario.setCredencialesVersion(usuario.getCredencialesVersion() + 1);
         }
 
         return mapper.toDto(usuarioRepository.save(usuario));
@@ -161,6 +164,9 @@ public class UsuarioAdminService {
         }
 
         usuario.setPassword(passwordEncoder.encode(limpia));
+
+        // Un reseteo por administrador debe expulsar sesiones abiertas.
+        usuario.setCredencialesVersion(usuario.getCredencialesVersion() + 1);
 
         // Al cambiar la contraseña se libera cualquier bloqueo por intentos:
         // el usuario no debería quedar castigado con una clave nueva.

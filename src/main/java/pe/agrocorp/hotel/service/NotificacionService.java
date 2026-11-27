@@ -2,12 +2,15 @@ package pe.agrocorp.hotel.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.agrocorp.hotel.dto.ReservaDtos.NotificacionDto;
+import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.mapper.DtoMapper;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.*;
+import pe.agrocorp.hotel.security.SecurityUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,7 +44,15 @@ public class NotificacionService {
 
     @Transactional
     public void marcarLeida(Long notificacionId) {
+        Long usuarioId = SecurityUtils.requerirId();
+
         notificacionRepository.findById(notificacionId).ifPresent(n -> {
+            // IDOR: sin esta comprobacion cualquier usuario marca como leidas
+            // las notificaciones de otro con solo cambiar el id.
+            if (!usuarioId.equals(n.getUsuarioId()) && !SecurityUtils.esAdmin()) {
+                throw new BusinessException("No tienes acceso a esta notificacion",
+                        HttpStatus.FORBIDDEN, "SIN_PERMISOS");
+            }
             n.setLeida(true);
             n.setLeidaEn(java.time.OffsetDateTime.now());
             notificacionRepository.save(n);

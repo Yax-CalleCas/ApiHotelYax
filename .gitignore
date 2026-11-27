@@ -24,6 +24,13 @@ xcuserdata/
 *.xcodeproj
 DerivedData/
 build/
+._*
+.DS_Store
+
+# El .xcodeproj se regenera con xcodegen (esta ignorado arriba), pero el
+# Package.resolved SI se versiona: sin el, Xcode pierde las versiones fijadas
+# de Firebase/Facebook y muestra "Missing package product".
+!ios-hotel/SwiftPM/Package.resolved
 
 # Secretos (nunca al repositorio)
 .env

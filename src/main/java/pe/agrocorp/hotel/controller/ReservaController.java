@@ -35,8 +35,10 @@ public class ReservaController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate hasta) {
-        return ResponseEntity.ok(reservaService.listar(sedeId, estado, desde, hasta));
+            LocalDate hasta,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate checkOut) {
+        return ResponseEntity.ok(reservaService.listar(sedeId, estado, desde, hasta, checkOut));
     }
 
     @GetMapping("/reservas/mias")

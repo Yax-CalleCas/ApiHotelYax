@@ -93,7 +93,7 @@ Verificado en ejecución real (backend + PostgreSQL, sin mocks): página sin
 sesión 200, confirmación 200, reserva `CONFIRMADA`, `expiraEn: null`, saldo
 672−336=336, token manipulado 400, idempotente (no duplica el cobro).
 
-Pruebas: **33/33 en verde** contra PostgreSQL 18 local.
+Pruebas: **65/65 en verde** contra PostgreSQL 18 local.
 
 ```bash
 export TEST_PG_URL="jdbc:postgresql://localhost:5432/hotel_it_verify?sslmode=disable"
@@ -128,7 +128,6 @@ Si algo no compila, lo más probable está en `EscanerQR.swift` o
 un compilador de Swift.
 
 ### Despliegue en Render (verificado 2026-11-11)
-
 Commits `a94aeb1` y `e0276e4` en `main`, desplegados y **probados en
 producción** contra `https://hotel-pms-api-1som.onrender.com`:
 
@@ -149,6 +148,59 @@ push; hacen falta Blueprint Sync o crearlas a mano.
 
 > El plan free duerme el servicio: la primera petición tras inactividad puede
 > tardar ~100 s. No es un fallo.
+
+### Auditoría de seguridad (cerrada 2026-11-13)
+
+Endurecimiento de `security/*`, `AuthController` y `SecurityConfig`. Tests:
+**65/65 en verde** contra PostgreSQL 18 local (`SeguridadTest` cubre 8 casos).
+
+| # | Hallazgo | Corrección |
+|---|---|---|
+| C1 | `cloud` no exigía `JWT_SECRET` y heredaba el secreto del repo → tokens `ADMIN` falsificables | `application-cloud.yaml` y `application-prod.yaml` declaran `${JWT_SECRET}` sin default; `JwtProperties` con `@NotBlank @Size(min=32)`; `JwtTokenProvider` aborta si detecta el secreto de desarrollo en `cloud`/`prod` |
+| C2 | `/api/auth/social` público con Firebase en modo mock aceptaba el email del body → account takeover | `FirebaseTokenService` solo permite el mock sin perfil de despliegue **y** con `app.firebase.mock: true`; en nube responde `503 SOCIAL_NO_DISPONIBLE` |
+| C3 | IDOR: `GET /reservas/{id}/folio`, `POST /reservas/{id}/pagos` y `POST /notificaciones/{id}/leer` no comprobaban propiedad | Nueva clase `security/ControlAccesoReserva`; se aplica en `FolioService.construirFolioPorReserva`, `FolioService.registrarPago`, `PagoQrService.generarParaReserva` y `NotificacionService.marcarLeida` (servicio, no solo controlador) |
+| C4 | JWT de 24 h sin revocación; `logout` no hacía nada | Claim `ver` + columna `usuarios.credenciales_version` (migración `V10__credenciales_version.sql`). Se incrementa en `cambiarPassword`, `resetearPassword`, `cerrarTodasLasSesiones` (nuevo `POST /api/auth/cerrar-sesiones`) y al desactivar la cuenta. El filtro rechaza el token si no coincide |
+| C5 | El filtro resolvía el usuario por `sub` (email mutable) | Resuelve por `uid` con `findByIdConRoles` |
+| C6 | `render.yaml` desplegaba con `APP_CORS_ORIGINS: "*"` | `allowedOrigins` explícitos; `*` aborta el arranque en `cloud`/`prod`; `allowedHeaders` pasó de `*` a lista blanca |
+| C7 | `POST /pago/qr/{token}/confirmar` público y sin CSRF | Se exige `Sec-Fetch-Site: same-origin`; `Referrer-Policy: no-referrer` (el token va en la URL); `no-store` |
+
+Pendiente / aceptado: `csrf.disable()` sigue siendo correcto (Bearer en header,
+`allowCredentials=false`); `register` y `login` no tienen rate limit por IP, y el
+bloqueo progresivo por cuenta permite un DoS dirigido.
+
+### Transacciones y concurrencia en pagos (cerrada 2026-11-13)
+
+Pruebas: **65/65 en verde**. `PagoConcurrenciaTest` lanza 8 hilos reales
+contra PostgreSQL (cada uno con su transacción) y verifica que no se dupliquen
+cobros. Se comprobó por mutación: quitando los locks aparecen **3 depósitos
+duplicados**, con ellos 1.
+
+**No se usó `Isolation.SERIALIZABLE`.** En PostgreSQL es SSI y aborta con
+SQLState 40001 bajo contención; JPA no reintenta solo, así que habría que
+envolver cada llamada en Spring Retry desde un bean exterior (la
+autoinvocación no pasa por el proxy). Los locks pesimistas dan la misma
+garantía sin tormenta de reintentos.
+
+**Orden de bloqueo único y total: reserva → folio → pago.** Al no haber
+ciclos, PostgreSQL no puede reportar deadlock (40P01) entre estos caminos.
+
+| Método | Antes | Ahora |
+|---|---|---|
+| `FolioService.registrarPago` | `@Transactional` sin lock: validaba saldo y tipo sin serializar | `findByIdForUpdate(reserva)` + `findByReservaIdForUpdate(folio)` + **doble check de idempotencia tras el lock** |
+| `FolioService.aprobarPago` / `rechazarPago` | bloqueaban el pago primero (ciclo de espera posible con un cobro concurrente) | reserva → folio → pago |
+| `FolioService.registrarReembolso` | `System.currentTimeMillis()` en la clave: dos cancelaciones simultáneas generaban dos reembolsos | clave `REFUND-<reserva>-<n>` derivada de un contador + lock del folio |
+| `PagoQrService.generarParaReserva` | `findByReservaId` sin lock | mismo orden de bloqueo; `crearDeposito` recibe el folio ya bloqueado |
+| `PagoRepository` | — | `findReservaIdPorPagoId`, `findFolioIdPorPagoId`, `countByFolioReservaIdAndTipo` |
+| `FolioRepository` | solo `findByReservaId` | + `findByReservaIdForUpdate`, `findByIdForUpdate` |
+
+`V11__un_pago_abierto_por_reserva.sql`: índice único parcial
+`(folio_id) WHERE tipo='DEPOSITO' AND estado IN ('PENDIENTE','EN_VERIFICACION')`.
+Complementa a `V7`, que solo cubría el depósito ya `COMPLETADO`.
+
+`PessimisticLockingFailureException` se traduce a `409 CONFLICTO_CONCURRENCIA`
+en lugar de 500. Tras una violación de constraint PostgreSQL aborta la
+transacción completa, así que **no** se reintenta la lectura dentro del
+`catch`: el cliente reenvía con la misma clave de idempotencia.
 
 ### Entorno macOS (en pausa)
 

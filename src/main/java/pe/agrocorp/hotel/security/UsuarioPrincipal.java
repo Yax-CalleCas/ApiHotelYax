@@ -24,6 +24,8 @@ public class UsuarioPrincipal implements UserDetails {
     private final Set<String> roles;
     private final Set<String> permisos;
     private final boolean activo;
+    /** Version de credenciales; se compara con el claim {@code ver} del JWT. */
+    private final Integer credencialesVersion;
 
     public UsuarioPrincipal(Usuario usuario) {
         this.id = usuario.getId();
@@ -39,6 +41,9 @@ public class UsuarioPrincipal implements UserDetails {
                 .map(Permiso::getCodigo)
                 .collect(Collectors.toSet());
         this.activo = Boolean.TRUE.equals(usuario.getActivo());
+        this.credencialesVersion = usuario.getCredencialesVersion() != null
+                ? usuario.getCredencialesVersion()
+                : 0;
     }
 
     @Override

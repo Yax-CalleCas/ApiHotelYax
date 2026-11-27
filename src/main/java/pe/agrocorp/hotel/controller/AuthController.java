@@ -49,7 +49,20 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout() {
-        // JWT es stateless: el cliente descarta el token.
+        // JWT stateless: el cliente descarta el token. Para invalidarlo en el
+        // servidor hace falta POST /auth/cerrar-sesiones (sube la version de
+        // credenciales y expulsa todas las sesiones vivas del usuario).
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Cierra todas las sesiones del usuario autenticado: incrementa la version
+     * de credenciales, con lo que cualquier token ya emitido deja de valer.
+     * Es el unico "logout" real cuando el token ha podido ser robado.
+     */
+    @PostMapping("/cerrar-sesiones")
+    public ResponseEntity<Void> cerrarSesiones() {
+        authService.cerrarTodasLasSesiones();
         return ResponseEntity.noContent().build();
     }
 }

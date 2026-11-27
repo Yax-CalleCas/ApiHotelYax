@@ -1,4 +1,6 @@
-# Blueprint de Render: backend + PostgreSQL.
+# Blueprint de Render: solo backend (API) + frontend estatico.
+# La base de datos vive en Neon y se inyecta por variables de entorno
+# desde Render Dashboard (no se declara aqui).
 #
 # Uso: Render Dashboard > New > Blueprint > conecta el repo.
 # Las variables marcadas con sync:false se rellenan a mano en el panel
@@ -19,25 +21,9 @@ services:
         generateValue: true
       - key: APP_SEED_ENABLED
         value: "true"
-      # CORS: el frontend Angular y la app iOS. Comodín por ahora;
-      # restringir al dominio real antes de produccion.
+      # CORS: dominios explicitos. El backend rechaza "*" en este perfil.
       - key: APP_CORS_ORIGINS
-        value: "*"
-      # La base de datos la crea este mismo blueprint. Render inyecta
-      # DATABASE_URL con formato postgres://... y DatabaseUrl la traduce
-      # a JDBC al arrancar.
-      - key: DATABASE_URL
-        fromDatabase:
-          name: hotel-pms-db
-          property: connectionString
-      - key: DB_USER
-        fromDatabase:
-          name: hotel-pms-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: hotel-pms-db
-          property: password
+        value: https://hotel-pms-web.onrender.com
       - key: FIREBASE_CREDENTIALS
         sync: false
       - key: FIREBASE_PROJECT_ID
@@ -68,8 +54,4 @@ services:
         name: Cache-Control
         value: no-cache
 
-databases:
-  - name: hotel-pms-db
-    plan: free
-    databaseName: hotelmg
-    user: hotel
+

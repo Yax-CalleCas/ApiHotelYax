@@ -1,6 +1,7 @@
 package pe.agrocorp.hotel.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +10,7 @@ import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.mapper.DtoMapper;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.*;
+import pe.agrocorp.hotel.security.ControlAccesoReserva;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -154,21 +156,50 @@ public class FolioService {
     // ------------------------------------------------------------------
 
     /**
-     * Registra un pago con idempotencia.
+     * Registra un pago con idempotencia y seccion critica sobre la reserva.
      *
-     * Si la clave ya existe, devuelve el pago original sin cobrar dos veces.
-     * Regla de negocio: el deposito no puede exceder lo requerido; el saldo
-     * no puede exceder el saldo pendiente.
+     * <p>Concurrencia. El orden de bloqueo es siempre
+     * <b>reserva -> folio -> pago</b>, y todos los caminos que mueven dinero
+     * entran por aqui, por {@code aprobarPago}, por {@code rechazarPago} o por
+     * {@code PagoQrService}. Al ser un orden total no hay ciclos de espera y
+     * PostgreSQL no puede detectar un deadlock entre ellos.
+     *
+     * <p>Por que no {@code SERIALIZABLE}: en PostgreSQL eso es SSI, que aborta
+     * transacciones con SQLState 40001 bajo contencion. JPA no reintenta solo,
+     * asi que habria que envolver cada llamada en Spring Retry desde un bean
+     * exterior (la autoinvocacion no pasa por el proxy). El bloqueo pesimista
+     * sobre el folio da la misma garantia sin abanicos de reintentos, y ademas
+     * es el mismo recurso que ya bloquea el trigger {@code recalcular_saldo_folio}.
+     *
+     * <p>Por que el folio y no el pago: el agregado que contiene la suma de
+     * cargos y pagos es el folio. Bloquearlo serializa "leer saldo y decidir".
      */
     @Transactional
     public PagoDto registrarPago(Long reservaId, CrearPagoRequest request) {
+        // 1) Camino rapido: si la clave ya existe devolvemos el pago original.
         var existente = pagoRepository.findByIdempotencyKey(request.idempotencyKey());
         if (existente.isPresent()) {
             return mapper.toDto(existente.get());
         }
 
-        Folio folio = buscarFolioPorReserva(reservaId);
-        Reserva reserva = folio.getReserva();
+        // 2) Seccion critica: reserva y folio bloqueados en ese orden.
+        //    El lock de la reserva evita que expirarPendientes la cancele entre
+        //    la validacion y el INSERT; el del folio serializa el saldo.
+        Reserva reserva = bloquearReserva(reservaId);
+
+        // IDOR: cualquier cliente autenticado podria abonar una reserva ajena.
+        ControlAccesoReserva.validar(reserva);
+
+        Folio folio = bloquearFolio(reservaId);
+
+        // 3) Reintento de idempotencia: otra transaccion pudo insertar la misma
+        //    clave mientras esperabamos el lock. Sin esta segunda lectura, el
+        //    INSERT chocaria contra la restriccion unica y el cliente veria un
+        //    409 en un reintento que deberia ser transparente.
+        var trasLock = pagoRepository.findByIdempotencyKey(request.idempotencyKey());
+        if (trasLock.isPresent()) {
+            return mapper.toDto(trasLock.get());
+        }
 
         validarReservaCobrable(reserva);
 
@@ -208,7 +239,42 @@ public class FolioService {
                 .codigoOperacion(request.codigoOperacion())
                 .build();
 
-        return mapper.toDto(pagoRepository.save(pago));
+        // El folio esta bloqueado, asi que dos clics simultaneos no llegan a
+        // la vez: el segundo espera, relee la clave de idempotencia y devuelve
+        // el pago del primero (paso 3). Las restricciones unicas
+        // (uk_pago_deposito_abierto, pagos.idempotency_key) quedan como red
+        // final y, si saltaran, el handler global las traduce a 409.
+        return mapper.toDto(pagoRepository.saveAndFlush(pago));
+    }
+
+    /**
+     * Bloquea la reserva con un mensaje de negocio en lugar de un 500 si el
+     * timeout de espera expira (contencion extrema sobre la misma reserva).
+     */
+    private Reserva bloquearReserva(Long reservaId) {
+        try {
+            return reservaRepository.findByIdForUpdate(reservaId)
+                    .orElseThrow(() -> new BusinessException("Reserva no encontrada",
+                            HttpStatus.NOT_FOUND));
+        } catch (PessimisticLockingFailureException ex) {
+            throw new BusinessException(
+                    "La reserva esta siendo modificada por otra operacion. "
+                            + "Reintenta en unos segundos.",
+                    HttpStatus.CONFLICT, "CONFLICTO_CONCURRENCIA");
+        }
+    }
+
+    /** Bloquea el folio (mutex monetario del agregado). */
+    private Folio bloquearFolio(Long reservaId) {
+        try {
+            return folioRepository.findByReservaIdForUpdate(reservaId)
+                    .orElseThrow(() -> new BusinessException(
+                            "Folio no encontrado para la reserva", HttpStatus.NOT_FOUND));
+        } catch (PessimisticLockingFailureException ex) {
+            throw new BusinessException(
+                    "No se pudo obtener el bloqueo del folio. Reintenta.",
+                    HttpStatus.CONFLICT, "CONFLICTO_CONCURRENCIA");
+        }
     }
 
     /** Una reserva cancelada o completada no admite cobros nuevos. */
@@ -304,9 +370,31 @@ public class FolioService {
      * Aprueba un pago. Solo ADMIN o RECEPCIONISTA con permiso.
      * Al aprobar el deposito, la reserva pasa a CONFIRMADA.
      */
+    /**
+     * Aprueba un pago. Solo ADMIN o RECEPCIONISTA con permiso.
+     * Al aprobar el deposito, la reserva pasa a CONFIRMADA.
+     *
+     * <p>Orden de bloqueo identico a {@code registrarPago}: reserva -> folio
+     * -> pago. Antes se bloqueaba el pago primero, lo que permitia un ciclo
+     * de espera con un cobro concurrente de la misma reserva (deadlock 40P01).
+     */
     @Transactional
     public PagoDto aprobarPago(Long pagoId, AprobarPagoRequest request) {
-        // Lock pesimista: dos recepcionistas aprobando a la vez se serializan.
+        Long reservaId = pagoRepository.findReservaIdPorPagoId(pagoId)
+                .orElseThrow(() -> new BusinessException("Pago no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        // 1) Reserva y folio: serializan la aprobacion con cualquier cobro nuevo.
+        Reserva reserva = reservaRepository.findByIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException("Reserva no encontrada",
+                        HttpStatus.NOT_FOUND));
+
+        folioRepository.findByReservaIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException("Folio no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        // 2) Ahora si, el pago. Dos recepcionistas aprobando a la vez se
+        //    serializan: el segundo ve el pago ya COMPLETADO y no mueve nada.
         Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new BusinessException("Pago no encontrado",
                         HttpStatus.NOT_FOUND));
@@ -319,8 +407,6 @@ public class FolioService {
             throw new BusinessException("El pago ya esta en estado terminal: " + pago.getEstado(),
                     HttpStatus.CONFLICT, "ESTADO_PAGO_INVALIDO");
         }
-
-        Reserva reserva = pago.getFolio().getReserva();
 
         // Al aprobar el deposito se vuelve a comprobar el estado de la reserva:
         // pudo cancelarse por expiracion mientras el pago esperaba revision.
@@ -364,6 +450,18 @@ public class FolioService {
 
     @Transactional
     public PagoDto rechazarPago(Long pagoId, RechazarPagoRequest request) {
+        Long reservaId = pagoRepository.findReservaIdPorPagoId(pagoId)
+                .orElseThrow(() -> new BusinessException("Pago no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        // Mismo orden que el resto: evade ciclos de espera con la aprobacion.
+        reservaRepository.findByIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException("Reserva no encontrada",
+                        HttpStatus.NOT_FOUND));
+        folioRepository.findByReservaIdForUpdate(reservaId)
+                .orElseThrow(() -> new BusinessException("Folio no encontrado",
+                        HttpStatus.NOT_FOUND));
+
         Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new BusinessException("Pago no encontrado",
                         HttpStatus.NOT_FOUND));
@@ -371,6 +469,11 @@ public class FolioService {
         if (Pago.COMPLETADO.equals(pago.getEstado())) {
             throw new BusinessException("Un pago completado no se rechaza: usa reembolso",
                     HttpStatus.CONFLICT, "PAGO_COMPLETADO");
+        }
+
+        // Idempotente: rechazar dos veces no cambia el evento ni notifica de nuevo.
+        if (Pago.RECHAZADO.equals(pago.getEstado())) {
+            return mapper.toDto(pago);
         }
 
         String anterior = pago.getEstado();
@@ -391,13 +494,23 @@ public class FolioService {
     /**
      * Reembolso por cancelacion autorizada.
      * Nunca automatico: lo dispara la cancelacion de la reserva.
+     *
+     * <p>La clave de idempotencia se deriva del numero de reembolsos previos,
+     * no de {@code System.currentTimeMillis()}: antes, dos cancelaciones
+     * simultaneas generaban dos claves distintas y el huesped cobraba dos
+     * veces. Ahora ambas producen {@code REFUND-<reserva>-1} y la segunda
+     * choca contra la restriccion unica.
      */
     @Transactional
     public void registrarReembolso(Reserva reserva, BigDecimal monto, String motivo) {
-        Folio folio = folioRepository.findByReservaId(reserva.getId()).orElse(null);
+        Folio folio = folioRepository.findByReservaIdForUpdate(reserva.getId())
+                .orElse(null);
         if (folio == null || monto.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
+
+        long intento = pagoRepository.countByFolioReservaIdAndTipo(
+                reserva.getId(), Pago.REEMBOLSO) + 1;
 
         Pago reembolso = Pago.builder()
                 .folio(folio)
@@ -405,7 +518,7 @@ public class FolioService {
                 .metodo("TRANSFERENCIA")
                 .monto(monto)
                 .estado(Pago.COMPLETADO)
-                .idempotencyKey("REFUND-" + reserva.getId() + "-" + System.currentTimeMillis())
+                .idempotencyKey("REFUND-" + reserva.getId() + "-" + intento)
                 .observacion(motivo)
                 .verificadoEn(java.time.OffsetDateTime.now())
                 .build();
@@ -436,6 +549,13 @@ public class FolioService {
         if (folio == null) {
             return null;
         }
+
+        // El folio contiene datos personales y movimientos economicos: se
+        // comprueba el acceso igual que en ReservaService.obtener().
+        if (folio.getReserva() != null) {
+            ControlAccesoReserva.validar(folio.getReserva());
+        }
+
         return construirFolio(folio.getId());
     }
 
@@ -482,7 +602,6 @@ public class FolioService {
                 .orElseThrow(() -> new BusinessException("Folio no encontrado para la reserva",
                         HttpStatus.NOT_FOUND));
     }
-
     private void registrarEvento(Pago pago, String anterior, String nuevo, String motivo) {
         eventoRepository.save(PagoEvento.builder()
                 .pagoId(pago.getId())

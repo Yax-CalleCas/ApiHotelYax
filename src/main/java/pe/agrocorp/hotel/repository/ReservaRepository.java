@@ -52,6 +52,31 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
                          @Param("desde") LocalDate desde,
                          @Param("hasta") LocalDate hasta);
 
+    /**
+     * Variante para "salidas del dia": filtra por fecha de salida exacta.
+     *
+     * Se declara como consulta aparte en vez de anadir
+     * `AND (:checkOut IS NULL OR ...)` al metodo anterior: con Hibernate 6 un
+     * parametro nulo dentro de un `IS NULL` obliga a inferir el tipo y es una
+     * fuente clasica de fallos en runtime. Aqui el rango solo acota por
+     * entrada y la salida se compara directamente.
+     */
+    @Query("""
+            SELECT r FROM Reserva r
+            JOIN FETCH r.huespedTitular
+            WHERE r.sede.id = :sedeId
+              AND (:estado IS NULL OR r.estado = :estado)
+              AND r.checkIn >= :desde
+              AND r.checkIn <= :hasta
+              AND r.checkOut = :checkOut
+            ORDER BY r.checkIn DESC
+            """)
+    List<Reserva> buscarPorCheckOut(@Param("sedeId") Long sedeId,
+                                    @Param("estado") String estado,
+                                    @Param("desde") LocalDate desde,
+                                    @Param("hasta") LocalDate hasta,
+                                    @Param("checkOut") LocalDate checkOut);
+
     @Query("""
             SELECT r FROM Reserva r
             JOIN FETCH r.huespedTitular h

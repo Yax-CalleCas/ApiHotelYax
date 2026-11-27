@@ -18,6 +18,13 @@ import pe.agrocorp.hotel.repository.UsuarioRepository;
 
 import java.io.IOException;
 
+/**
+ * Autenticacion por Bearer token.
+ *
+ * La identidad se resuelve por el claim {@code uid} (id inmutable), no por el
+ * email: si un administrador cambia el correo de una cuenta, los tokens
+ * antiguos no pueden pasar a apuntar a otra.
+ */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -39,13 +46,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
                 Claims claims = jwtTokenProvider.parsear(token);
-                String email = claims.getSubject();
+                Long uid = claims.get(JwtTokenProvider.CLAIM_UID, Long.class);
 
-                if (email != null) {
-                    Usuario usuario = usuarioRepository.findByEmailConRoles(email).orElse(null);
+                if (uid != null) {
+                    Usuario usuario = usuarioRepository.findByIdConRoles(uid).orElse(null);
 
                     if (usuario != null && Boolean.TRUE.equals(usuario.getActivo())) {
                         UsuarioPrincipal principal = new UsuarioPrincipal(usuario);
+
+                        // Token emitido antes del ultimo cambio de credenciales.
+                        Integer versionToken = claims.get(
+                                JwtTokenProvider.CLAIM_VERSION, Integer.class);
+                        if (!principal.getCredencialesVersion().equals(
+                                versionToken == null ? 0 : versionToken)) {
+                            SecurityContextHolder.clearContext();
+                            filterChain.doFilter(request, response);
+                            return;
+                        }
+
                         UsernamePasswordAuthenticationToken authentication =
                                 new UsernamePasswordAuthenticationToken(
                                         principal, null, principal.getAuthorities());

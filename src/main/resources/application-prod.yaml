@@ -23,6 +23,20 @@ app:
   seed:
     enabled: ${APP_SEED_ENABLED:false}
 
+  # Sin variable de entorno no arranca: nunca con el secreto del repositorio.
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+  firebase:
+    credentials: ${FIREBASE_CREDENTIALS:}
+    project-id: ${FIREBASE_PROJECT_ID:}
+    # El modo mock acepta el email del body sin verificar firma: prohibido.
+    mock: false
+
+  cors:
+    origins: ${APP_CORS_ORIGINS}
+
   # El cobro simulado se apaga en produccion: con el activo, cualquiera
   # podria confirmar un pago sin pagar. Se enciende solo en demo.
   pago-qr:

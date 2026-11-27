@@ -63,10 +63,11 @@ El repositorio incluye `Dockerfile` y `render.yaml`. Para desplegar:
 |---|---|---|
 | `JDBC_DATABASE_URL` | Sí | `jdbc:postgresql://host:5432/base?sslmode=require` |
 | `DB_USER` / `DB_PASSWORD` | Sí | Las entrega Render |
-| `JWT_SECRET` | Sí | **≥32 caracteres**; se genera automáticamente |
-| `APP_CORS_ORIGINS` | Sí | Dominios permitidos separados por coma |
-| `FIREBASE_CREDENTIALS` | No | Ruta al service account; sin él, modo mock |
+| `JWT_SECRET` | Sí | **≥32 caracteres**; se genera automáticamente. Sin ella el arranque falla |
+| `APP_CORS_ORIGINS` | Sí | Dominios permitidos separados por coma. `*` aborta el arranque en `cloud`/`prod` |
+| `FIREBASE_CREDENTIALS` | No | Ruta al service account; sin él el login social queda deshabilitado (no hay modo mock en nube) |
 | `FIREBASE_PROJECT_ID` | No | ID del proyecto Firebase |
+| `FIREBASE_MOCK` | No | Solo desarrollo. `true` acepta cualquier token y el email del body |
 | `APP_SEED_ENABLED` | No | `true` para cargar datos demo la primera vez |
 
 ### Variables de entorno (local)
@@ -77,6 +78,7 @@ El repositorio incluye `Dockerfile` y `render.yaml`. Para desplegar:
 | `SPRING_DATASOURCE_USERNAME` | `postgres` | |
 | `SPRING_DATASOURCE_PASSWORD` | `p12345` | Solo desarrollo |
 | `JWT_SECRET` | valor de desarrollo | **≥32 caracteres** |
+| `FIREBASE_MOCK` | `true` | Acepta tokens sin verificar: solo desarrollo |
 | `APP_SEED_ENABLED` | `true` | `false` en producción |
 | `HOTEL_DEPOSITO_PORCENTAJE` | `50` | |
 | `HOTEL_RESERVA_EXPIRACION_MINUTOS` | `30` | Libera reservas sin depósito |
@@ -660,3 +662,57 @@ mock** (desarrollo sin credenciales).
 | Facturación electrónica SUNAT | Fuera de alcance |
 | Channel manager (Booking, Expedia) | Integración externa |
 | Night audit automático | El cargo por noche ya existe; falta el cierre diario programado |
+
+---
+
+## 16. Compilar la app iOS desde la VM macOS
+
+La carpeta compartida de VMware (HGFS) **no sirve para compilar**: no soporta
+crear bundles `.xcodeproj` (I/O error) ni enlaces de SwiftPM. Se trabaja sobre
+una copia local y se sincroniza.
+
+```bash
+# 1) Una sola vez: copia local + primer .xcodeproj
+bash "/Volumes/VMware Shared Folders/hotel/preparar-proyecto-local.sh"
+
+# 2) Tras cada cambio hecho en Windows
+bash "/Volumes/VMware Shared Folders/hotel/sync-desde-share.sh"
+
+# 3) Abrir SIEMPRE la copia local, nunca el share
+open "$HOME/Proyectos/ios-hotel/HotelApp.xcodeproj"
+```
+
+### Por qué el script borra y regenera el proyecto
+
+`xcodegen generate` reescribe el `.xcodeproj`. Ese bundle contiene
+`project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, que es donde
+están fijadas las versiones de Firebase y Facebook. Al borrarlo sin respaldo,
+Xcode arranca sin grafo de paquetes y muestra:
+
+```
+Missing package product 'FirebaseCore'
+Missing package product 'FirebaseAuth'
+Missing package product 'FirebaseAnalytics'
+Missing package product 'FirebaseCrashlytics'
+Missing package product 'FacebookLogin'
+```
+
+Por eso tanto `preparar-proyecto-local.sh` como `sync-desde-share.sh`
+respaldan el `Package.resolved` en `$HOME/Proyectos/.hotel-Package.resolved.json`,
+lo restauran tras `xcodegen generate` y después ejecutan
+`xcodebuild -resolvePackageDependencies`. Si quieres versionar las versiones
+fijadas, copia ese archivo a `ios-hotel/SwiftPM/Package.resolved`
+(la regla `!ios-hotel/SwiftPM/Package.resolved` del `.gitignore` ya lo permite).
+
+### Si aun así aparecen los 5 errores
+
+```bash
+# Desde Xcode: File > Packages > Reset Package Caches, luego Resolve
+xcodebuild -resolvePackageDependencies -project HotelApp.xcodeproj -scheme HotelApp
+```
+
+Si falla, el log dice el motivo real (normalmente red de la VM):
+
+```bash
+git ls-remote https://github.com/firebase/firebase-ios-sdk >/dev/null && echo OK
+```

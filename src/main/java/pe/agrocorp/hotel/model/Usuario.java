@@ -68,6 +68,17 @@ public class Usuario {
     @Column(name = "ultimo_login")
     private OffsetDateTime ultimoLogin;
 
+    /**
+     * Version de credenciales embebida en el JWT ({@code ver}).
+     *
+     * Al incrementarla (cambio de contrasena, desactivacion, cierre de
+     * sesiones) todos los tokens emitidos antes dejan de ser aceptados sin
+     * necesidad de mantener una lista negra.
+     */
+    @Column(name = "credenciales_version", nullable = false)
+    @Builder.Default
+    private Integer credencialesVersion = 0;
+
     @Version
     @Column(nullable = false)
     @Builder.Default

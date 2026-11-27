@@ -25,6 +25,15 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByEmailConRoles(
             @org.springframework.data.repository.query.Param("email") String email);
 
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT DISTINCT u FROM Usuario u
+            LEFT JOIN FETCH u.roles r
+            LEFT JOIN FETCH r.permisos
+            WHERE u.id = :id
+            """)
+    Optional<Usuario> findByIdConRoles(
+            @org.springframework.data.repository.query.Param("id") Long id);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("""
             SELECT u FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)

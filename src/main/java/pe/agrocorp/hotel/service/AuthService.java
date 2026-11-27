@@ -314,6 +314,8 @@ public class AuthService {
         }
 
         usuario.setPassword(passwordEncoder.encode(request.passwordNueva()));
+        // Invalida los tokens emitidos con la contrasena anterior.
+        usuario.setCredencialesVersion(usuario.getCredencialesVersion() + 1);
         usuarioRepository.save(usuario);
     }
 
@@ -349,6 +351,25 @@ public class AuthService {
         return new BloqueoCuentaDto(usuario.getId(), usuario.getEmail(), usuario.getNombre(),
                 usuario.getIntentosFallidos(), usuario.getNivelBloqueo(), bloqueado,
                 usuario.getBloqueadoHasta(), restantes);
+    }
+
+    /**
+     * Invalida todos los tokens del usuario autenticado.
+     *
+     * No hay lista negra: el filtro compara el claim {@code ver} con
+     * {@code usuarios.credenciales_version}, asi que subir el contador aqui
+     * expulsa de golpe cualquier sesion abierta (util tras un robo de token).
+     */
+    @Transactional
+    public void cerrarTodasLasSesiones() {
+        Long id = SecurityUtils.requerirId();
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Usuario no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        usuario.setCredencialesVersion(usuario.getCredencialesVersion() + 1);
+        usuarioRepository.save(usuario);
+        log.info("Sesiones cerradas para el usuario {}", id);
     }
 
     /** Hash SHA-256 del email para auditoria (nunca en claro). */

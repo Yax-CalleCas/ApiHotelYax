@@ -29,10 +29,25 @@ import java.io.IOException;
 public class FirebaseTokenService {
 
     private final FirebaseProperties properties;
+    private final org.springframework.core.env.Environment environment;
     private volatile FirebaseAuth firebaseAuth;
 
-    public FirebaseTokenService(FirebaseProperties properties) {
+    public FirebaseTokenService(FirebaseProperties properties,
+                                org.springframework.core.env.Environment environment) {
         this.properties = properties;
+        this.environment = environment;
+    }
+
+    /**
+     * El mock solo se admite sin perfil de despliegue y con el interruptor
+     * explicito {@code app.firebase.mock: true} (dev y pruebas). Asi un
+     * despliegue al que se le olvide FIREBASE_CREDENTIALS falla cerrado.
+     */
+    private boolean modoDesarrollo() {
+        boolean perfilSeguro = java.util.Arrays.stream(environment.getActiveProfiles())
+                .noneMatch(p -> "cloud".equals(p) || "prod".equals(p));
+        return perfilSeguro && environment.getProperty(
+                "app.firebase.mock", Boolean.class, false);
     }
 
     /** Resultado de la verificacion. */
@@ -49,6 +64,14 @@ public class FirebaseTokenService {
     public IdentidadSocial verificar(String idToken, String emailDeclarado,
                                      String nombreDeclarado) {
         if (!properties.configurado()) {
+            // El modo mock acepta el email del body sin comprobar nada: con el
+            // activo en un entorno publico, quien conozca el correo de una
+            // cuenta social entra en ella. Solo se permite en desarrollo.
+            if (!modoDesarrollo()) {
+                throw new BusinessException(
+                        "El inicio de sesion social no esta disponible en este entorno",
+                        HttpStatus.SERVICE_UNAVAILABLE, "SOCIAL_NO_DISPONIBLE");
+            }
             log.warn("Firebase sin credenciales: verificacion en modo MOCK");
             return new IdentidadSocial(hash(idToken), emailDeclarado,
                     nombreDeclarado, true);

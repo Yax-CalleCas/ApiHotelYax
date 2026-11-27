@@ -272,6 +272,18 @@ public class InventarioService {
                 .orElseThrow(() -> new BusinessException("Categoria no encontrada",
                         HttpStatus.NOT_FOUND));
 
+        // Misma coherencia de sede que en el alta: si no se valida aquí, un
+        // cuarto de Lima puede quedar apuntando a una categoria de Piura.
+        if (!piso.getSede().getId().equals(habitacion.getSede().getId())) {
+            throw new BusinessException("El piso no pertenece a la sede de la habitacion",
+                    HttpStatus.BAD_REQUEST, "PISO_SEDE_INCOHERENTE");
+        }
+        if (!categoria.getSede().getId().equals(habitacion.getSede().getId())) {
+            throw new BusinessException(
+                    "La categoria no pertenece a la sede de la habitacion",
+                    HttpStatus.BAD_REQUEST, "CATEGORIA_SEDE_INCOHERENTE");
+        }
+
         if (habitacionRepository.existsBySedeIdAndNumeroIgnoreCaseAndIdNot(
                 habitacion.getSede().getId(), request.numero(), id)) {
             throw new BusinessException("Ya existe una habitacion con ese numero",

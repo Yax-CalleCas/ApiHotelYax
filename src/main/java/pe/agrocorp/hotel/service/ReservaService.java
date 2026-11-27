@@ -12,6 +12,7 @@ import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.mapper.DtoMapper;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.*;
+import pe.agrocorp.hotel.security.ControlAccesoReserva;
 import pe.agrocorp.hotel.security.SecurityUtils;
 
 import java.math.BigDecimal;
@@ -316,7 +317,8 @@ public class ReservaService {
 
     @Transactional(readOnly = true)
     public List<ReservaResumenDto> listar(Long sedeId, String estado,
-                                          LocalDate desde, LocalDate hasta) {
+                                          LocalDate desde, LocalDate hasta,
+                                          LocalDate checkOut) {
         Long sedeFiltro = sedeId;
 
         if (sedeFiltro == null && !SecurityUtils.esAdmin()) {
@@ -335,9 +337,17 @@ public class ReservaService {
         LocalDate desdeFiltro = desde != null ? desde : LocalDate.now().minusMonths(1);
         LocalDate hastaFiltro = hasta != null ? hasta : LocalDate.now().plusMonths(6);
 
-        return resumenesDe(reservaRepository.buscar(sedeFiltro,
-                estado != null && !estado.isBlank() ? estado.toUpperCase() : null,
-                desdeFiltro, hastaFiltro));
+        String estadoFiltro =
+                estado != null && !estado.isBlank() ? estado.toUpperCase() : null;
+
+        // Con `checkOut` se busca la salida exacta (panel de recepcion).
+        if (checkOut != null) {
+            return resumenesDe(reservaRepository.buscarPorCheckOut(
+                    sedeFiltro, estadoFiltro, desdeFiltro, hastaFiltro, checkOut));
+        }
+
+        return resumenesDe(reservaRepository.buscar(
+                sedeFiltro, estadoFiltro, desdeFiltro, hastaFiltro));
     }
 
     @Transactional(readOnly = true)
@@ -397,16 +407,7 @@ public class ReservaService {
     }
 
     private void validarAcceso(Reserva reserva) {
-        if (SecurityUtils.esAdmin() || SecurityUtils.tiene("reserva.leer")) {
-            return;
-        }
-        Long usuarioId = SecurityUtils.requerirId();
-        boolean esDueno = reserva.getHuespedTitular().getUsuario() != null
-                && reserva.getHuespedTitular().getUsuario().getId().equals(usuarioId);
-        if (!esDueno) {
-            throw new BusinessException("No tienes acceso a esta reserva",
-                    HttpStatus.FORBIDDEN, "SIN_PERMISOS");
-        }
+        ControlAccesoReserva.validar(reserva);
     }
 
     // ------------------------------------------------------------------
