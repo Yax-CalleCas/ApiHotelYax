@@ -16,12 +16,12 @@
 
 spring:
   datasource:
-    # Credenciales de Neon (proyecto "polished-leaf"). Se pueden sobrescribir
-    # con DATABASE_URL o con PGHOST/PGUSER/PGPASSWORD; esas variables, al
-    # traducirse en DatabaseUrl, tienen prioridad sobre este archivo.
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://<REDACTED>/neondb?sslmode=require}
-    username: ${DB_USER:${PGUSER:<REDACTED>}}
-    password: ${DB_PASSWORD:${PGPASSWORD:<REDACTED>}}
+    # La cadena de conexion se define por entorno (DATABASE_URL, SPRING_DATASOURCE_URL
+    # o PGHOST/PGUSER/PGPASSWORD). No se versionan credenciales: usa el panel del
+    # proveedor o un archivo .env local, que esta ignorado por Git.
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:}}
+    username: ${DB_USER:${PGUSER:}}
+    password: ${DB_PASSWORD:${PGPASSWORD:}}
     hikari:
       # Neon (plan gratuito) limita las conexiones simultaneas: un pool
       # grande agota el cupo y tumba el servicio con "too many connections".
@@ -65,8 +65,9 @@ app:
     secret: ${JWT_SECRET:${random.uuid}}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   seed:
-    # En la nube conviene sembrar la primera vez para tener los usuarios demo.
-    enabled: ${APP_SEED_ENABLED:true}
+    # En la nube el seed viene desactivado: los usuarios se crean por API con
+    # una contrasena propia. Activarlo solo en una demo controlada.
+    enabled: ${APP_SEED_ENABLED:false}
   firebase:
     credentials: ${FIREBASE_CREDENTIALS:}
     project-id: ${FIREBASE_PROJECT_ID:}

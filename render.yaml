@@ -25,14 +25,14 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: APP_SEED_ENABLED
-        value: "true"
+        value: "false"
       # CORS: dominios explicitos. El backend rechaza "*" en este perfil.
       - key: APP_CORS_ORIGINS
         value: https://apihotelyax.onrender.com,https://hotel-pms-web.onrender.com
-      # Neon. Sustituye estos valores por los de tu proyecto en
-      # console.neon.tech > Connection string.
+      # Neon. Define DB_USER y DB_PASSWORD en el panel de Render
+      # (Environment). console.neon.tech > Connection string.
       - key: DB_USER
-        value: <REDACTED>
+        sync: false
       - key: DB_PASSWORD
         sync: false
       - key: FIREBASE_CREDENTIALS

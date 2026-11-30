@@ -22,8 +22,13 @@ import java.util.Set;
 @lombok.extern.slf4j.Slf4j
 public class UsuarioAdminService {
 
-    /** Contraseña del seed de demostración: nunca debe quedar en uso. */
-    private static final String PASSWORD_DEMO = "Hotel2026";
+    /**
+     * Contraseñas que el panel rechaza por inseguras. No es una credencial: es
+     * una lista de bloqueo de valores triviales conocidos (los que usaban las
+     * demos antiguas y los más comunes).
+     */
+    private static final Set<String> PASSWORDS_PROHIBIDAS = Set.of(
+            "Hotel2026", "Admin1234", "Password1", "12345678", "admin123");
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -149,9 +154,9 @@ public class UsuarioAdminService {
                     HttpStatus.BAD_REQUEST, "PASSWORD_LARGA");
         }
 
-        if (PASSWORD_DEMO.equals(limpia)) {
+        if (PASSWORDS_PROHIBIDAS.contains(limpia)) {
             throw new BusinessException(
-                    "No se puede usar la contrasena de demostracion",
+                    "Esa contrasena es demasiado comun: elige una distinta",
                     HttpStatus.BAD_REQUEST, "PASSWORD_INSEGURA");
         }
 

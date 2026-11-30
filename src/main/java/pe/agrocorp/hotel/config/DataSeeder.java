@@ -23,12 +23,9 @@ import java.util.*;
  * Se ejecuta solo si la tabla de roles esta vacia. Si el sistema ya tiene datos,
  * no toca nada.
  *
- * Usuarios demo (documentados en README):
- *   admin@hotel.com       / Hotel2026  -> ADMIN
- *   gerente@hotel.com     / Hotel2026  -> GERENTE
- *   recepcion@hotel.com   / Hotel2026  -> RECEPCIONISTA
- *   limpieza@hotel.com    / Hotel2026  -> HOUSEKEEPING
- *   cliente@hotel.com     / Hotel2026  -> CLIENTE
+ * Los usuarios demo solo se crean con app.seed.enabled=true y usan la
+ * contrasena de la variable de entorno DEMO_PASSWORD. Nunca se versiona una
+ * clave real en este archivo.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,7 +47,15 @@ public class DataSeeder implements CommandLineRunner {
     private final HuespedRepository huespedRepository;
     private final PasswordEncoder passwordEncoder;
 
-    private static final String PASSWORD_DEMO = "Hotel2026";
+    /** Contraseña de los usuarios demo: solo por entorno, nunca en el código. */
+    private static String passwordDemo() {
+        String value = System.getenv("DEMO_PASSWORD");
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(
+                    "Define DEMO_PASSWORD para sembrar los usuarios demo, o desactiva APP_SEED_ENABLED.");
+        }
+        return value;
+    }
 
     @Override
     @Transactional
@@ -237,7 +242,7 @@ public class DataSeeder implements CommandLineRunner {
         Usuario usuario = usuarioRepository.save(Usuario.builder()
                 .nombre(nombre)
                 .email(email)
-                .password(passwordEncoder.encode(PASSWORD_DEMO))
+                .password(passwordEncoder.encode(passwordDemo()))
                 .telefono(telefono)
                 .activo(true)
                 .roles(new HashSet<>(roles))

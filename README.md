@@ -62,14 +62,19 @@ export JAVA_HOME=/ruta/al/jdk-25
 > `psql -U postgres -c "CREATE DATABASE hotelmg;"` y ajusta
 > `SPRING_DATASOURCE_URL` si tu usuario/clave no son `postgres`/`p12345`.
 
-Para usar Neon también en local (sin instalar PostgreSQL):
+Para usar Neon también en local (sin instalar PostgreSQL), define las variables
+en tu entorno o en un archivo `.env` que no se versiona:
 
 ```bash
-export PGHOST=<REDACTED>
-export PGUSER=<REDACTED>
-export PGPASSWORD=<REDACTED>
+export PGHOST=<host-de-tu-proyecto>      # p. ej. ep-xxxx-xxxx.c-2.sa-east-1.aws.neon.tech
+export PGUSER=<usuario>                   # p. ej. <REDACTED>
+export PGPASSWORD=<tu-contraseña>         # nunca la escribas en el repositorio
 ./mvnw spring-boot:run
 ```
+
+> Las credenciales se obtienen del panel de Neon (**Connect**). Este archivo no
+> debe contener contraseñas: si ves una aquí, considérala comprometida y
+> restablécala.
 
 En ese caso `DatabaseUrl` traduce las variables `PG*` a JDBC y `sslmode=require`
 automáticamente.
@@ -95,18 +100,17 @@ el servicio y, si se quiere, fijar los secretos en el panel.
 
 **La conexión a Neon**
 
-`src/main/resources/application-cloud.yaml` ya trae la cadena del proyecto:
+Define `DATABASE_URL` (o `PGHOST`/`PGUSER`/`PGPASSWORD`) en el panel del
+proveedor. La cadena tiene la forma:
 
 ```
-jdbc:postgresql://<REDACTED>/neondb?sslmode=require
-usuario: <REDACTED>   (o DB_USER / PGUSER)
+jdbc:postgresql://<host>/<base>?sslmode=require
+usuario: <usuario de Neon>
 ```
 
-Si cambias de proyecto en Neon, actualiza esa URL (o define `DATABASE_URL` /
-`PGHOST` en Render). Al arrancar, `config/DatabaseUrl` **prueba la conexión
-real** de cada variable: si una quedó apuntando a una base ya eliminada, la
-descarta y usa la del repositorio en vez de tumbar el arranque. Así una
-variable vieja en el panel no vuelve a romper el deploy.
+Si cambias de proyecto en Neon, actualiza esa URL en el panel. Al arrancar,
+`config/DatabaseUrl` **prueba la conexión real** de cada variable: si una quedó
+apuntando a una base ya eliminada, la descarta en vez de tumbar el arranque.
 
 > Neon exige TLS (`sslmode=require`) y el pool está limitado a 5 conexiones con
 > renovación a los 4 minutos, para no agotar el cupo del plan gratuito.
@@ -159,9 +163,7 @@ variable vieja en el panel no vuelve a romper el deploy.
 docker build -t hotel-api .
 docker run --rm -p 8082:8082 \
   -e SPRING_PROFILES_ACTIVE=cloud \
-  -e PGHOST=<REDACTED> \
-  -e PGUSER=<REDACTED> \
-  -e PGPASSWORD=<REDACTED> \
+  -e DATABASE_URL="postgresql://<usuario>:<contraseña>@<host>/<base>" \
   hotel-api
 ```
 
@@ -174,18 +176,20 @@ free de Render (512 MB).
 
 ## 2. Usuarios demo
 
-Contraseña de todos: **`Hotel2026`**
+Los usuarios demo **solo existen si `APP_SEED_ENABLED=true`** (desarrollo).
+La contraseña se define con la variable `DEMO_PASSWORD` del seeder y **nunca se
+versiona**. En la nube el seed viene desactivado (`false`): crea el primer
+administrador por API o desde el panel del proveedor.
 
-| Email | Rol | Alcance |
-|---|---|---|
-| `admin@hotel.com` | ADMIN | Todo el sistema |
-| `gerente@hotel.com` | GERENTE | Reportes, tarifas, supervisión |
-| `recepcion@hotel.com` | RECEPCIONISTA | Reservas, check-in/out, cobros (sede Piura) |
-| `recepcion2@hotel.com` | RECEPCIONISTA | Turno tarde |
-| `limpieza@hotel.com` | HOUSEKEEPING | Tareas de limpieza |
-| `cliente@hotel.com` | CLIENTE | Reservas propias |
+| Rol | Alcance |
+|---|---|
+| ADMIN | Todo el sistema |
+| GERENTE | Reportes, tarifas, supervisión |
+| RECEPCIONISTA | Reservas, check-in/out, cobros de su sede |
+| HOUSEKEEPING | Tareas de limpieza |
+| CLIENTE | Reservas propias |
 
-> En producción: `APP_SEED_ENABLED=false` y crear usuarios por API.
+> En producción: `APP_SEED_ENABLED=false` y usuarios creados por API.
 
 ---
 
