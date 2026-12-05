@@ -359,11 +359,12 @@ sola transacción. El modelo lo soporta sin casos especiales.
 |---|---|
 | **reservaId** UNIQUE | Una cuenta por reserva |
 | estado | ABIERTO / CERRADO / EN_COBRANZA |
-| **saldo** decimal(12,2) | Calculado por trigger |
+| **saldo** decimal(12,2) | Calculado por trigger: cargos no anulados − (pagos − reembolsos) completados |
 
 **Por qué `saldo` persistido si es calculable:** el reporte de "cuentas por
 cobrar" consulta miles de folios. Calcular la suma en cada uno es lento. Se
-recalcula en cada movimiento mediante trigger.
+recalcula en cada movimiento mediante trigger. El reembolso resta de lo pagado
+(V12), y JPA mapea la columna como solo lectura para no pisar el valor del trigger.
 
 #### `CargoFolio`
 | Campo | Por qué |

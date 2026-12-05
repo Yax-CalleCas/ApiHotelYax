@@ -3,7 +3,7 @@ package pe.agrocorp.hotel;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.DockerClientFactory;
 
 /**
@@ -23,8 +23,8 @@ public abstract class AbstractIntegrationTest {
     private static final String URL_LOCAL = System.getenv("TEST_PG_URL");
 
     @SuppressWarnings("resource")
-    private static final PostgreSQLContainer<?> POSTGRES = dockerDisponible()
-            ? new PostgreSQLContainer<>("postgres:18")
+    private static final PostgreSQLContainer POSTGRES = dockerDisponible()
+            ? new PostgreSQLContainer("postgres:18")
                     .withDatabaseName("hotel_it")
                     .withUsername("postgres")
                     .withPassword("postgres")

@@ -8,7 +8,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pe.agrocorp.hotel.dto.InventarioDtos.*;
-import pe.agrocorp.hotel.dto.ReservaDtos.*;
 import pe.agrocorp.hotel.service.*;
 
 import java.time.LocalDate;
@@ -22,7 +21,6 @@ public class InventarioController {
 
     private final InventarioService inventarioService;
     private final ReservaService reservaService;
-    private final HousekeepingService housekeepingService;
 
     // ---- Publico: sedes y oferta ----
 

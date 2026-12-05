@@ -133,6 +133,17 @@ public class PagoQrController {
     private String html(ResumenQrDto r, String token, String exito) {
         String monto = soles(r.monto());
 
+        if ("ok".equals(exito) && pe.agrocorp.hotel.model.Pago.EN_VERIFICACION.equals(r.estado())) {
+            return plantilla("Pago en verificación", """
+                    <p class="ok">✓ Pago enviado a verificación</p>
+                    <p class="monto">{{MONTO}}</p>
+                    <p class="nota">Recepción confirmará tu reserva <strong>{{CODIGO}}</strong>
+                    en cuanto verifique el abono. Ya puedes volver a la app.</p>
+                    """
+                    .replace("{{MONTO}}", monto)
+                    .replace("{{CODIGO}}", escapar(r.reservaCodigo())));
+        }
+
         if ("ok".equals(exito)) {
             return plantilla("Pago confirmado", """
                     <p class="ok">✓ Pago confirmado</p>
@@ -164,11 +175,11 @@ public class PagoQrController {
                 </dl>
 
                 <form method="post" action="/pago/qr/{{TOKEN}}/confirmar">
-                  <button type="submit" class="boton">Confirmar pago</button>
+                  <button type="submit" class="boton">Ya realicé el pago</button>
                 </form>
 
                 <p class="demo">Modo demostración: no se cobra dinero real.
-                El monto y la reserva los valida el servidor.</p>
+                Recepción verifica el abono antes de confirmar la reserva.</p>
                 """
                 .replace("{{MONTO}}", monto)
                 .replace("{{CODIGO}}", escapar(r.reservaCodigo()))

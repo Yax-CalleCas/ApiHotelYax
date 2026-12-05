@@ -1,6 +1,5 @@
 package pe.agrocorp.hotel;
 
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** Smoke test: el contexto arranca con Flyway + validate + seeder. */

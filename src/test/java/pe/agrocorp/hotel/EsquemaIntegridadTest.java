@@ -118,6 +118,52 @@ class EsquemaIntegridadTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("Saldo del folio (C3): un reembolso aumenta el saldo, no lo reduce")
+    void reembolsoAumentaElSaldo() {
+        Contexto ctx = contexto();
+        crearLinea(ctx, "2027-10-10", "2027-10-13");
+
+        cargoRepository.save(CargoFolio.builder()
+                .folio(ctx.folio).concepto("ALOJAMIENTO").descripcion("3 noches")
+                .cantidad(BigDecimal.ONE).precioUnitario(new BigDecimal("600.00"))
+                .monto(new BigDecimal("600.00")).build());
+
+        pagoRepository.save(Pago.builder()
+                .folio(ctx.folio).tipo("DEPOSITO").metodo("TARJETA")
+                .monto(new BigDecimal("300.00")).estado(Pago.COMPLETADO)
+                .idempotencyKey("c3-dep-" + System.nanoTime()).build());
+
+        pagoRepository.save(Pago.builder()
+                .folio(ctx.folio).tipo("REEMBOLSO").metodo("TRANSFERENCIA")
+                .monto(new BigDecimal("100.00")).estado(Pago.COMPLETADO)
+                .idempotencyKey("REFUND-c3-" + System.nanoTime()).build());
+
+        // 600 de cargos - (300 cobrados - 100 devueltos) = 400 pendientes.
+        assertThat(folioRepository.findById(ctx.folio.getId()).orElseThrow().getSaldo())
+                .isEqualByComparingTo("400.00");
+    }
+
+    @Test
+    @DisplayName("Saldo del folio (C3): guardar un Folio desactualizado no pisa el trigger")
+    void guardarFolioNoPisaElSaldo() {
+        Contexto ctx = contexto();
+        crearLinea(ctx, "2027-10-20", "2027-10-22");
+
+        cargoRepository.save(CargoFolio.builder()
+                .folio(ctx.folio).concepto("ALOJAMIENTO").descripcion("2 noches")
+                .cantidad(BigDecimal.ONE).precioUnitario(new BigDecimal("250.00"))
+                .monto(new BigDecimal("250.00")).build());
+
+        // ctx.folio quedo en memoria con saldo 0: guardarlo no debe borrar el 250.
+        ctx.folio.setEstado("EN_COBRANZA");
+        folioRepository.save(ctx.folio);
+
+        Folio recargado = folioRepository.findById(ctx.folio.getId()).orElseThrow();
+        assertThat(recargado.getEstado()).isEqualTo("EN_COBRANZA");
+        assertThat(recargado.getSaldo()).isEqualByComparingTo("250.00");
+    }
+
+    @Test
     @DisplayName("Idempotencia de pago: idempotencyKey unico")
     void idempotencyKeyUnica() {
         Contexto ctx = contexto();

@@ -28,6 +28,8 @@ app:
   # verificacion en el servidor -> confirmacion.
   pago-qr:
     habilitado: ${PAGO_QR_HABILITADO:true}
+    # Solo desarrollo: el boton del QR aprueba sin recepcion. Ignorado en cloud/prod.
+    auto-aprobar: ${PAGO_QR_AUTO_APROBAR:false}
     secreto: ${PAGO_QR_SECRETO:clave-de-desarrollo-qr-hotel-agrocorp-2026}
     validez-minutos: ${PAGO_QR_VALIDEZ_MINUTOS:30}
     # Vacio = se deduce del host de la peticion.

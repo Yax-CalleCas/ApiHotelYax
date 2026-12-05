@@ -30,7 +30,13 @@ public class Folio {
     @Builder.Default
     private String estado = "ABIERTO";
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    /**
+     * Lo mantiene el trigger {@code recalcular_saldo_folio}: JPA solo lo lee.
+     * Si Hibernate lo escribiera, guardar un Folio cargado antes de un cargo o
+     * un pago pisaria el valor correcto con uno viejo.
+     */
+    @Column(nullable = false, precision = 12, scale = 2,
+            insertable = false, updatable = false)
     @Builder.Default
     private BigDecimal saldo = BigDecimal.ZERO;
 

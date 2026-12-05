@@ -31,7 +31,6 @@ public class ReporteService {
     private final SedeRepository sedeRepository;
     private final HabitacionRepository habitacionRepository;
     private final ReservaRepository reservaRepository;
-    private final PagoRepository pagoRepository;
     private final CargoFolioRepository cargoRepository;
     private final TareaLimpiezaRepository tareaRepository;
     private final FolioRepository folioRepository;

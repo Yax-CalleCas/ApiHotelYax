@@ -4,7 +4,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import pe.agrocorp.hotel.dto.InventarioDtos.*;
 import pe.agrocorp.hotel.dto.ResenaDtos.*;
 import pe.agrocorp.hotel.dto.ReservaDtos.*;
 import pe.agrocorp.hotel.exception.BusinessException;
@@ -44,7 +43,6 @@ class ResenaTest extends AbstractIntegrationTest {
     @Autowired private TemporadaRepository temporadaRepository;
     @Autowired private TarifaRepository tarifaRepository;
     @Autowired private HuespedRepository huespedRepository;
-    @Autowired private ReservaRepository reservaRepository;
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Test

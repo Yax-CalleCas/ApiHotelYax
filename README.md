@@ -128,6 +128,7 @@ apuntando a una base ya eliminada, la descarta en vez de tumbar el arranque.
 | `APP_SEED_ENABLED` | No | `true` carga los usuarios demo la primera vez |
 | `PAGO_QR_HABILITADO` | No | `true` en `render.yaml` (pasarela simulada, sin dinero real) |
 | `PAGO_QR_SECRETO` | No | Lo genera `render.yaml`; sin él no se pueden firmar QR |
+| `PAGO_QR_AUTO_APROBAR` | No | Solo desarrollo (`true` en el perfil `dev`): el botón del QR aprueba sin recepción. **Ignorado en `cloud`/`prod`** |
 | `FIREBASE_CREDENTIALS` | No | Ruta al service account; sin él el login social queda deshabilitado (no hay modo mock en nube) |
 | `FIREBASE_PROJECT_ID` | No | ID del proyecto Firebase |
 
@@ -361,8 +362,10 @@ el handler lo traduce a **409 `AUDITORIA_INMUTABLE`**.
 
 ### 5.6 Saldo calculado por trigger
 
-`cargos_folio` (no anulados) − `pagos` (COMPLETADO) = `folios.saldo`.
-Se recalcula en cada `INSERT/UPDATE/DELETE`.
+`cargos_folio` (no anulados) − (`pagos` COMPLETADO − reembolsos COMPLETADO) = `folios.saldo`.
+Se recalcula en cada `INSERT/UPDATE/DELETE`. Un reembolso es dinero devuelto al
+huésped: **aumenta** el saldo (V12). La columna es de solo lectura para JPA: solo
+la escribe el trigger.
 
 ---
 
@@ -437,7 +440,7 @@ reservas antiguas.
 | GET | `/api/imagenes/{id}` | Foto del catálogo (binario, cacheable) |
 | GET | `/api/resenas` | Reseñas visibles de la portada |
 | GET | `/pago/qr/{token}` | Página de la pasarela simulada (se abre escaneando el QR) |
-| POST | `/pago/qr/{token}/confirmar` | Confirma el pago simulado (valida el token en el servidor) |
+| POST | `/pago/qr/{token}/confirmar` | El cliente declara el pago: queda `EN_VERIFICACION` para recepción |
 
 ### Autenticado
 
@@ -602,6 +605,10 @@ POST /api/reservas/1/pagos
 Si el cliente reintenta con la misma key, devuelve el pago original sin cobrar
 dos veces. **La app debe generar la key una vez y conservarla.**
 
+`tipo` admite `DEPOSITO` o `SALDO`; el pago queda pendiente hasta que recepción
+lo aprueba. `REEMBOLSO` se rechaza (`400 REEMBOLSO_NO_PERMITIDO`): los reembolsos
+solo los genera la cancelación según la política de la reserva.
+
 ---
 
 ## 9. Pruebas
@@ -739,8 +746,10 @@ demostrar el ciclo completo sin depender de un proveedor externo:
                             crea un pago PENDIENTE con el monto exacto
 2. Recibe un enlace       → /pago/qr/{token}  (token firmado con HMAC)
 3. Escanea y abre         → página servida por el backend
-4. Confirma               → POST /pago/qr/{token}/confirmar
-                            el SERVIDOR valida y aprueba el pago
+4. Pulsa "ya pagué"       → POST /pago/qr/{token}/confirmar
+                            el pago queda EN_VERIFICACION
+5. Recepción verifica     → POST /api/pagos/{id}/aprobar (o /rechazar)
+                            al aprobar el depósito, la reserva queda CONFIRMADA
 ```
 
 **Garantías del token:**
@@ -753,9 +762,13 @@ demostrar el ciclo completo sin depender de un proveedor externo:
 | De un solo uso | El pago aprobado no se puede volver a confirmar |
 | Un pago abierto por reserva | Índice único a nivel de base de datos |
 
-La confirmación **nunca** ocurre en el dispositivo: si el cliente pudiera
-marcar el pago como pagado desde la app, el QR no sería prueba de nada. Al
-conectar Mercado Pago, el paso 4 lo haría el webhook del proveedor.
+El cliente **nunca** aprueba su propio pago: la página es pública y la pulsa
+quien paga, así que no prueba que el dinero llegó. Lo aprueba recepción (como
+con Yape/Plin) y, al conectar Mercado Pago, el paso 5 lo haría su webhook firmado.
+Los pagos en verificación aparecen en `GET /api/pagos/pendientes`.
+
+> **Demo local:** con el perfil `dev`, `app.pago-qr.auto-aprobar: true` hace que
+> el botón apruebe al instante. En `cloud`/`prod` se ignora siempre.
 
 > En `cloud`/`prod` viene **deshabilitado** por defecto (`PAGO_QR_HABILITADO`).
 > En el blueprint de Render se activa a propósito porque es una demo.
