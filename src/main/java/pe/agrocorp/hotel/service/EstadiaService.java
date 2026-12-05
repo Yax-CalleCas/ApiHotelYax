@@ -208,9 +208,9 @@ public class EstadiaService {
         estadia.setCheckOutReal(OffsetDateTime.now());
         estadia.setEstado("FINALIZADA");
 
-        // Cierra el rango del huesped para liberar la restriccion de exclusion.
+        // Libera la restriccion de exclusion: la estadia ya finalizada.
         for (EstadiaHuesped eh : estadia.getHuespedes()) {
-            eh.setFechaSalida(LocalDate.now().plusDays(1));
+            eh.setFechaSalida(LocalDate.now());
         }
 
         estadiaRepository.save(estadia);
