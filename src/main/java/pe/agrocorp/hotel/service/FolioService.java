@@ -203,15 +203,14 @@ public class FolioService {
 
         validarReservaCobrable(reserva);
 
-        if ("CERRADO".equals(folio.getEstado())
-                && !Pago.REEMBOLSO.equals(request.tipo())) {
+        if ("CERRADO".equals(folio.getEstado())) {
             throw new BusinessException("El folio esta cerrado",
                     HttpStatus.CONFLICT, "FOLIO_CERRADO");
         }
 
-        String tipo = request.tipo().toUpperCase();
+        String tipo = request.tipo().trim().toUpperCase();
         validarTipoPago(tipo);
-        validarMontoContraSaldo(folio, tipo, request.monto());
+        validarMontoContraSaldo(folio, request.monto());
 
         // El deposito no es un abono libre: es exactamente el 50 % exigido.
         // Sin esta regla se podia pagar S/ 1 como DEPOSITO, recepcion lo
@@ -329,20 +328,28 @@ public class FolioService {
     private static final java.util.Set<String> ESTADOS_ABIERTOS =
             java.util.Set.of(Pago.PENDIENTE, Pago.EN_VERIFICACION);
 
+    /**
+     * Tipos que se pueden registrar por {@code POST /reservas/{id}/pagos}.
+     *
+     * REEMBOLSO no esta: lo genera solo la cancelacion segun la politica
+     * ({@link #registrarReembolso}). Antes cualquier dueño de la reserva podia
+     * registrarse un reembolso por el monto que quisiera.
+     */
     private void validarTipoPago(String tipo) {
-        if (!Pago.DEPOSITO.equals(tipo) && !Pago.SALDO.equals(tipo)
-                && !Pago.REEMBOLSO.equals(tipo)) {
+        if (Pago.REEMBOLSO.equals(tipo)) {
+            throw new BusinessException(
+                    "Los reembolsos no se registran a mano: se generan al cancelar "
+                            + "la reserva segun su politica",
+                    HttpStatus.BAD_REQUEST, "REEMBOLSO_NO_PERMITIDO");
+        }
+        if (!Pago.DEPOSITO.equals(tipo) && !Pago.SALDO.equals(tipo)) {
             throw new BusinessException("Tipo de pago invalido: " + tipo,
                     HttpStatus.BAD_REQUEST, "TIPO_PAGO_INVALIDO");
         }
     }
 
-    private void validarMontoContraSaldo(Folio folio, String tipo, BigDecimal monto) {
+    private void validarMontoContraSaldo(Folio folio, BigDecimal monto) {
         BigDecimal saldoPendiente = saldoPendiente(folio.getReserva().getId());
-
-        if (Pago.REEMBOLSO.equals(tipo)) {
-            return;
-        }
 
         // Los pagos abiertos (PENDIENTE/EN_VERIFICACION) no descuentan saldo
         // hasta que se aprueban, pero si reservan parte del importe: si no se
@@ -406,6 +413,16 @@ public class FolioService {
         if (!ESTADOS_ABIERTOS.contains(pago.getEstado())) {
             throw new BusinessException("El pago ya esta en estado terminal: " + pago.getEstado(),
                     HttpStatus.CONFLICT, "ESTADO_PAGO_INVALIDO");
+        }
+
+        // Los reembolsos legitimos nacen COMPLETADO al cancelar: uno abierto
+        // solo pudo crearlo un cliente antes de la correccion. Aprobarlo
+        // registraria una devolucion de dinero que nadie autorizo.
+        if (Pago.REEMBOLSO.equals(pago.getTipo())) {
+            throw new BusinessException(
+                    "Un reembolso no se aprueba: se genera al cancelar la reserva. "
+                            + "Rechaza este pago.",
+                    HttpStatus.CONFLICT, "REEMBOLSO_NO_APROBABLE");
         }
 
         // Al aprobar el deposito se vuelve a comprobar el estado de la reserva:

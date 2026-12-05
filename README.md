@@ -603,6 +603,10 @@ POST /api/reservas/1/pagos
 Si el cliente reintenta con la misma key, devuelve el pago original sin cobrar
 dos veces. **La app debe generar la key una vez y conservarla.**
 
+`tipo` admite `DEPOSITO` o `SALDO`; el pago queda pendiente hasta que recepción
+lo aprueba. `REEMBOLSO` se rechaza (`400 REEMBOLSO_NO_PERMITIDO`): los reembolsos
+solo los genera la cancelación según la política de la reserva.
+
 ---
 
 ## 9. Pruebas

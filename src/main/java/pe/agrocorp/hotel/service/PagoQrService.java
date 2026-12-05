@@ -93,8 +93,12 @@ public class PagoQrService {
                     HttpStatus.CONFLICT, "RESERVA_CANCELADA");
         }
 
+        // Solo se reutiliza un DEPOSITO abierto: el QR cobra el deposito y
+        // nada mas. Antes tomaba cualquier pago abierto (SALDO o un REEMBOLSO
+        // creado por el cliente) y lo convertia en un cobro confirmable.
         Pago pago = pagoRepository
-                .findFirstByFolioReservaIdAndEstadoInOrderByCreadoEnDesc(reservaId, ABIERTOS)
+                .findFirstByFolioReservaIdAndTipoAndEstadoInOrderByCreadoEnDesc(
+                        reservaId, Pago.DEPOSITO, ABIERTOS)
                 .orElseGet(() -> crearDeposito(reserva, folio));
 
         return construir(pago, urlBase);
@@ -253,6 +257,13 @@ public class PagoQrService {
         if (pago.isEmpty()) {
             throw new BusinessException("El enlace de pago no existe",
                     HttpStatus.NOT_FOUND, "PAGO_NO_ENCONTRADO");
+        }
+
+        // Un enlace emitido para otro tipo de pago (p. ej. antes de esta
+        // correccion) no sirve: el QR solo cobra depositos.
+        if (!Pago.DEPOSITO.equals(pago.get().getTipo())) {
+            throw new BusinessException("Este enlace no corresponde a un deposito",
+                    HttpStatus.BAD_REQUEST, "QR_SOLO_DEPOSITO");
         }
         return pago.get();
     }

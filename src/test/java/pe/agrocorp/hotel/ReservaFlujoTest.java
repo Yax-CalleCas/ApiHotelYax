@@ -31,6 +31,9 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
     @Autowired private InventarioService inventarioService;
     @Autowired private pe.agrocorp.hotel.service.PagoQrService pagoQrService;
     @Autowired private pe.agrocorp.hotel.config.PagoQrProperties propsQr;
+    @Autowired private pe.agrocorp.hotel.service.PagoQrTokens pagoQrTokens;
+    @Autowired private PagoRepository pagoRepository;
+    @Autowired private FolioRepository folioRepository;
     @Autowired private SedeRepository sedeRepository;
     @Autowired private CategoriaHabitacionRepository categoriaRepository;
     @Autowired private HabitacionRepository habitacionRepository;
@@ -401,6 +404,87 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
         assertThat(folioService.totalPagado(reserva.id())).isEqualByComparingTo("0");
         assertThat(reservaService.obtener(reserva.id()).estado())
                 .isEqualTo(EstadoReserva.PENDIENTE);
+    }
+
+    @Test
+    @DisplayName("C2: el cliente no puede registrarse un reembolso")
+    void clienteNoRegistraReembolso() throws Exception {
+        Escenario e = escenario("2028-09-24", "2028-09-26");
+        autenticarCliente(e);
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-09-24", "2028-09-26"));
+
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("REEMBOLSO", "TRANSFERENCIA",
+                        new BigDecimal("5000.00"), "c2-reembolso-" + reserva.id(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("REEMBOLSO_NO_PERMITIDO");
+
+        assertThat(pagoRepository.countByFolioReservaIdAndTipo(reserva.id(), Pago.REEMBOLSO))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("C2: tampoco recepcion registra reembolsos a mano")
+    void recepcionNoRegistraReembolso() throws Exception {
+        Escenario e = escenario("2028-09-27", "2028-09-29");
+        autenticarCliente(e);
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-09-27", "2028-09-29"));
+
+        autenticarRecepcionista(e);
+        assertThatThrownBy(() -> folioService.registrarPago(reserva.id(),
+                new CrearPagoRequest("reembolso", "EFECTIVO",
+                        new BigDecimal("10.00"), "c2-reembolso-rec-" + reserva.id(), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("REEMBOLSO_NO_PERMITIDO");
+    }
+
+    @Test
+    @DisplayName("C2: el QR solo cobra el deposito, no reutiliza otro pago abierto")
+    void qrSoloCobraDeposito() throws Exception {
+        Escenario e = escenario("2028-10-05", "2028-10-07");
+        autenticarCliente(e);
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-10-05", "2028-10-07"));
+
+        // Hay un pago SALDO abierto antes de pedir el QR.
+        var saldo = folioService.registrarPago(reserva.id(), new CrearPagoRequest(
+                "SALDO", "YAPE", new BigDecimal("10.00"), "c2-saldo-" + reserva.id(), null));
+
+        var qr = pagoQrService.generarParaReserva(reserva.id(), "http://localhost:8082");
+
+        assertThat(qr.pagoId()).isNotEqualTo(saldo.id());
+        assertThat(qr.monto()).isEqualByComparingTo(reserva.depositoRequerido());
+        assertThat(pagoRepository.findById(qr.pagoId()).orElseThrow().getTipo())
+                .isEqualTo(Pago.DEPOSITO);
+
+        // Un enlace firmado que apunte al pago SALDO no se puede usar.
+        String tokenSaldo = pagoQrTokens.generar(saldo.id());
+        assertThatThrownBy(() -> pagoQrService.confirmar(tokenSaldo))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("QR_SOLO_DEPOSITO");
+        assertThat(pagoRepository.findById(saldo.id()).orElseThrow().getEstado())
+                .isEqualTo(Pago.PENDIENTE);
+    }
+
+    @Test
+    @DisplayName("C2: un reembolso pendiente (dato antiguo) no se puede aprobar")
+    void reembolsoPendienteNoSeAprueba() throws Exception {
+        Escenario e = escenario("2028-10-08", "2028-10-10");
+        autenticarCliente(e);
+        ReservaDto reserva = reservaService.crear(crearRequest(e, "2028-10-08", "2028-10-10"));
+
+        // Simula un reembolso creado por un cliente antes de la correccion.
+        Folio folio = folioRepository.findByReservaId(reserva.id()).orElseThrow();
+        Pago falso = pagoRepository.save(Pago.builder()
+                .folio(folio).tipo(Pago.REEMBOLSO).metodo("TRANSFERENCIA")
+                .monto(new BigDecimal("5000.00")).estado(Pago.PENDIENTE)
+                .idempotencyKey("c2-falso-" + reserva.id()).build());
+
+        autenticarRecepcionista(e);
+        assertThatThrownBy(() -> folioService.aprobarPago(falso.getId(), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("motivo").isEqualTo("REEMBOLSO_NO_APROBABLE");
+
+        assertThat(folioService.totalPagado(reserva.id())).isEqualByComparingTo("0");
     }
 
     @Test

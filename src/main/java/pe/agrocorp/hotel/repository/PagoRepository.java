@@ -32,6 +32,10 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
     Optional<Pago> findFirstByFolioReservaIdAndEstadoInOrderByCreadoEnDesc(
             Long reservaId, Collection<String> estados);
 
+    /** Ultimo pago abierto de un tipo concreto (el QR solo reutiliza depositos). */
+    Optional<Pago> findFirstByFolioReservaIdAndTipoAndEstadoInOrderByCreadoEnDesc(
+            Long reservaId, String tipo, Collection<String> estados);
+
     /**
      * Lock pesimista para aprobar o rechazar un pago.
      *
