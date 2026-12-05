@@ -179,7 +179,6 @@ public final class DatabaseUrl {
         String limpia = databaseUrl.trim();
 
         if (limpia.startsWith("jdbc:")) {
-            Credenciales desdeJdbc = new Credenciales(limpia, null, null);
             return new Credenciales(limpia, primero(VARIABLES_USUARIO),
                     primero(VARIABLES_CLAVE));
         }

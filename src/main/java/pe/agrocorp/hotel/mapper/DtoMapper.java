@@ -8,7 +8,6 @@ import pe.agrocorp.hotel.model.*;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -224,9 +223,5 @@ public class DtoMapper {
         if (n == null) return null;
         return new NotificacionDto(n.getId(), n.getTipo(), n.getTitulo(), n.getMensaje(),
                 n.getReferenciaId(), n.getReferenciaTipo(), n.getLeida(), n.getCreadoEn());
-    }
-
-    private BigDecimal redondear(BigDecimal v) {
-        return v == null ? BigDecimal.ZERO : v.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 }

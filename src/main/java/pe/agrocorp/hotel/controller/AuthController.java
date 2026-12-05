@@ -4,13 +4,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pe.agrocorp.hotel.dto.AuthDtos.*;
 import pe.agrocorp.hotel.service.AuthService;
-import pe.agrocorp.hotel.service.UsuarioAdminService;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/auth")

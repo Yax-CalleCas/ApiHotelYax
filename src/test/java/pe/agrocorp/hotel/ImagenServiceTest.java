@@ -8,7 +8,6 @@ import pe.agrocorp.hotel.exception.BusinessException;
 import pe.agrocorp.hotel.service.ImagenService;
 
 import javax.imageio.ImageIO;
-import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 

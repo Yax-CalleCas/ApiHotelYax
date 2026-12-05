@@ -32,7 +32,6 @@ public class ResenaService {
 
     private final ResenaRepository resenaRepository;
     private final ReservaRepository reservaRepository;
-    private final NotificacionService notificacionService;
 
     // ------------------------------------------------------------------
     // Portada pública

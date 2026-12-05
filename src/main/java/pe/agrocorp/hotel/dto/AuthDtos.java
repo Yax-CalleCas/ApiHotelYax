@@ -1,9 +1,7 @@
 package pe.agrocorp.hotel.dto;
 
 import jakarta.validation.constraints.*;
-import lombok.*;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;

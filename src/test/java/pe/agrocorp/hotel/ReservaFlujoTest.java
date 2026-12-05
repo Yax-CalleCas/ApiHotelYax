@@ -4,11 +4,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import pe.agrocorp.hotel.dto.AuthDtos.*;
 import pe.agrocorp.hotel.dto.ReservaDtos.*;
 import pe.agrocorp.hotel.exception.BusinessException;
-import pe.agrocorp.hotel.exception.CredencialesInvalidasException;
-import pe.agrocorp.hotel.exception.CuentaBloqueadaException;
 import pe.agrocorp.hotel.model.*;
 import pe.agrocorp.hotel.repository.*;
 import pe.agrocorp.hotel.security.UsuarioPrincipal;
@@ -28,13 +25,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ReservaFlujoTest extends AbstractIntegrationTest {
 
-    @Autowired private AuthService authService;
     @Autowired private ReservaService reservaService;
     @Autowired private EstadiaService estadiaService;
     @Autowired private FolioService folioService;
     @Autowired private InventarioService inventarioService;
     @Autowired private pe.agrocorp.hotel.service.PagoQrService pagoQrService;
-    @Autowired private pe.agrocorp.hotel.service.PagoQrTokens pagoQrTokens;
     @Autowired private pe.agrocorp.hotel.config.PagoQrProperties propsQr;
     @Autowired private SedeRepository sedeRepository;
     @Autowired private CategoriaHabitacionRepository categoriaRepository;
@@ -437,6 +432,7 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
         // Antes de reservar hay 1 disponible en esa categoria/habitacion.
         long antes = inventarioService.listarHabitaciones(e.sede.getId(), "DISPONIBLE")
                 .resumen().disponibles();
+        assertThat(antes).isPositive();
 
         reservaService.crear(crearRequest(e, "2028-01-10", "2028-01-12"));
 

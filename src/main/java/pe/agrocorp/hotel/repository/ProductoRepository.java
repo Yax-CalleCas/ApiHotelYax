@@ -1,7 +1,6 @@
 package pe.agrocorp.hotel.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import pe.agrocorp.hotel.model.Producto;
 
 import java.util.List;

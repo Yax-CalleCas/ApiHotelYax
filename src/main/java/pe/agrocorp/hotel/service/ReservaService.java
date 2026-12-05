@@ -32,12 +32,10 @@ import java.util.List;
 public class ReservaService {
 
     private final ReservaRepository reservaRepository;
-    private final ReservaHabitacionRepository lineaRepository;
     private final HabitacionRepository habitacionRepository;
     private final CategoriaHabitacionRepository categoriaRepository;
     private final SedeRepository sedeRepository;
     private final HuespedRepository huespedRepository;
-    private final UsuarioRepository usuarioRepository;
     private final PoliticaCancelacionRepository politicaRepository;
     private final TarifaRepository tarifaRepository;
     private final FolioRepository folioRepository;
