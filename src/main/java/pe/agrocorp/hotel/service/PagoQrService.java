@@ -38,12 +38,12 @@ import java.util.Set;
  *   1. El cliente pide pagar  -> se crea un pago PENDIENTE con su monto exacto.
  *   2. Se le entrega un QR    -> enlace firmado, de un solo uso y con caducidad.
  *   3. Abre el enlace         -> pagina "pasarela" servida por el backend.
- *   4. Confirma               -> el SERVIDOR valida el token y aprueba el pago.
+ *   4. Pulsa "ya pague"       -> el pago queda EN_VERIFICACION.
+ *   5. Recepcion verifica     -> aprueba (reserva CONFIRMADA) o rechaza.
  *
- * La confirmacion nunca ocurre en el dispositivo: si el cliente pudiera
- * marcar el pago como pagado desde la app, el QR no seria una prueba de nada.
- * Ese es el unico detalle que cambia al conectar Mercado Pago: el paso 4 lo
- * hace el webhook del proveedor en lugar de esta pagina.
+ * El cliente nunca aprueba su propio pago: la pagina es publica y la pulsa
+ * quien paga, asi que no prueba que el dinero llego. Al conectar Mercado Pago,
+ * el paso 5 lo hace el webhook firmado del proveedor en lugar de recepcion.
  */
 @Service
 @RequiredArgsConstructor
@@ -60,6 +60,7 @@ public class PagoQrService {
     private final FolioService folioService;
     private final PagoQrTokens tokens;
     private final PagoQrProperties props;
+    private final org.springframework.core.env.Environment environment;
 
     // ------------------------------------------------------------------
     // Generacion
@@ -161,7 +162,7 @@ public class PagoQrService {
 
         Pago pago = buscarPorToken(token);
 
-        if (!estaAbierto(pago)) {
+        if (!esConfirmable(pago)) {
             return new ResumenQrDto(pago.getId(), pago.getMonto(), pago.getEstado(),
                     false, mensajeEstado(pago),
                     pago.getFolio().getReserva().getCodigo(),
@@ -181,8 +182,14 @@ public class PagoQrService {
     }
 
     /**
-     * Confirma el pago. Es idempotente: si el pago ya estaba completado
-     * devuelve el mismo resultado sin volver a mover el saldo ni la reserva.
+     * Boton "Ya pague" de la pagina del QR.
+     *
+     * La pagina es publica y la pulsa el propio cliente, asi que NO aprueba:
+     * deja el pago EN_VERIFICACION y recepcion lo aprueba o rechaza. Solo en
+     * desarrollo, con {@code app.pago-qr.auto-aprobar}, aprueba al instante;
+     * en los perfiles cloud/prod eso nunca ocurre.
+     *
+     * Es idempotente: repetir la llamada no cambia el estado ni el saldo.
      */
     @Transactional
     public ResumenQrDto confirmar(String token) {
@@ -200,15 +207,21 @@ public class PagoQrService {
                     HttpStatus.CONFLICT, "PAGO_NO_CONFIRMABLE");
         }
 
-        // Se reutiliza la aprobacion existente: el flujo simulado no tiene una
-        // via paralela de confirmacion, solo cambia quien la dispara.
-        var aprobado = folioService.aprobarPago(pago.getId(),
-                new pe.agrocorp.hotel.dto.ReservaDtos.AprobarPagoRequest(
-                        "QR-" + pago.getId(),
-                        "Pago confirmado con QR simulado"));
+        if (props.autoAprobacionPermitida(environment.getActiveProfiles())) {
+            var aprobado = folioService.aprobarPago(pago.getId(),
+                    new pe.agrocorp.hotel.dto.ReservaDtos.AprobarPagoRequest(
+                            "QR-" + pago.getId(),
+                            "Pago aprobado con QR simulado (solo desarrollo)"));
 
-        log.info("Pago QR confirmado: pago={} monto={} metodo={}",
-                aprobado.id(), aprobado.monto(), aprobado.metodo());
+            log.warn("Pago QR AUTO-APROBADO (modo desarrollo): pago={} monto={}",
+                    aprobado.id(), aprobado.monto());
+            return resumen(token);
+        }
+
+        var declarado = folioService.declararPago(pago.getId(), "PAGO_DECLARADO_QR");
+
+        log.info("Pago QR declarado por el cliente, pendiente de recepcion: pago={} monto={}",
+                declarado.id(), declarado.monto());
 
         return resumen(token);
     }
@@ -217,8 +230,15 @@ public class PagoQrService {
         return ABIERTOS.contains(pago.getEstado());
     }
 
+    /** El boton solo se ofrece mientras el cliente no haya declarado el pago. */
+    private boolean esConfirmable(Pago pago) {
+        return Pago.PENDIENTE.equals(pago.getEstado());
+    }
+
     private String mensajeEstado(Pago pago) {
         return switch (pago.getEstado()) {
+            case Pago.EN_VERIFICACION ->
+                    "Tu pago esta en verificacion. Recepcion confirmara tu reserva.";
             case Pago.COMPLETADO -> "El pago ya fue confirmado.";
             case Pago.RECHAZADO -> "El pago fue rechazado. Solicita uno nuevo.";
             case Pago.REEMBOLSADO -> "El pago fue reembolsado.";

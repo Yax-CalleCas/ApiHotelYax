@@ -10,3 +10,6 @@ logging:
 app:
   seed:
     enabled: true
+  # Demo local: el boton del QR aprueba el deposito al instante.
+  pago-qr:
+    auto-aprobar: true

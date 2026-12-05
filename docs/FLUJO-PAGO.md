@@ -161,17 +161,20 @@ para quien no aparece. Las reglas que lo consiguen:
 
 ## 5. Pago con QR simulado (implementado)
 
-No mueve dinero real, pero **el flujo es el de una pasarela de verdad**. Eso
-es lo que se evalúa: que la confirmación la haga el servidor, no el cliente.
+No mueve dinero real, pero **el flujo es el de una pasarela de verdad**: el
+pago lo aprueba quien puede ver que el dinero llegó, nunca quien paga.
 
-### 5.1 Los cuatro pasos
+### 5.1 Los cinco pasos
 
 | Paso | Quién actúa | Endpoint |
 |---|---|---|
 | 1. Intención | El cliente pide pagar | `GET /api/reservas/{id}/pago/qr` (requiere sesión) |
 | 2. Prueba | El servidor entrega un QR firmado | El mismo endpoint devuelve `url` + PNG en base64 |
-| 3. Verificación | El cliente abre el enlace y confirma | `POST /pago/qr/{token}/confirmar` |
-| 4. Confirmación | **El servidor** aprueba el pago | Internamente llama a `FolioService.aprobarPago()` |
+| 3. Declaración | El cliente abre el enlace y pulsa "ya pagué" | `POST /pago/qr/{token}/confirmar` → pago `EN_VERIFICACION` |
+| 4. Cola | Recepción ve el pago pendiente | `GET /api/pagos/pendientes` |
+| 5. Confirmación | **Recepción** aprueba o rechaza | `POST /api/pagos/{id}/aprobar` → reserva `CONFIRMADA` |
+
+Con Mercado Pago, el paso 5 lo haría su webhook firmado en lugar de recepción.
 
 ### 5.2 El token: por qué no se puede falsificar
 
@@ -184,7 +187,9 @@ es lo que se evalúa: que la confirmación la haga el servidor, no el cliente.
 | Volver a pegar el enlace de ayer | La expiración va dentro de la firma → `410 QR_EXPIRADO` |
 | Inventarse un token | No tiene el secreto → `400 QR_INVALIDO` |
 | Leer datos del huésped | El token solo lleva id y expiración |
-| Confirmar dos veces | El pago ya está `COMPLETADO` → idempotente |
+| Confirmar dos veces | El pago ya está `EN_VERIFICACION` o `COMPLETADO` → idempotente |
+| El cliente se aprueba su propio pago | El botón solo declara; aprueba recepción |
+| Otro sitio envía el formulario | `Sec-Fetch-Site` distinto de `same-origin` → `403` |
 | Pedir el QR de una reserva ajena | `ReservaService.obtener()` valida la propiedad → `403` |
 
 La comparación de firmas usa `MessageDigest.isEqual` (tiempo constante).
@@ -192,12 +197,15 @@ La comparación de firmas usa `MessageDigest.isEqual` (tiempo constante).
 ### 5.3 Interruptor de seguridad
 
 ```yaml
-app.pago-qr.habilitado: false   # application-prod.yaml
+app.pago-qr.habilitado: false     # application-prod.yaml
+app.pago-qr.auto-aprobar: true    # solo application-dev.yaml
 ```
 
-En producción está **apagado**: con el QR activo cualquiera podría confirmar
-un pago sin pagar. Se enciende solo en el entorno de demostración. Es el
-único punto que hay que revisar antes de exponer el sistema.
+- `habilitado` enciende la pasarela simulada (en Render está activa como demo).
+  Aun encendida, el botón del QR solo declara el pago: no lo aprueba.
+- `auto-aprobar` existe solo para demos locales: el botón aprueba al instante.
+  En los perfiles `cloud`/`prod` se ignora aunque se active por error
+  (`PagoQrProperties.autoAprobacionPermitida`).
 
 ### 5.4 Qué se reutiliza (y qué no se duplicó)
 

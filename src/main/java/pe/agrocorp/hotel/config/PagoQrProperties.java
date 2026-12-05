@@ -4,6 +4,9 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.util.Arrays;
+import java.util.Set;
+
 /**
  * Configuracion del cobro con QR simulado.
  *
@@ -17,11 +20,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.pago-qr")
 public class PagoQrProperties {
 
+    /** Perfiles en los que nunca se aprueba un pago desde la pagina del QR. */
+    private static final Set<String> PERFILES_DESPLIEGUE = Set.of("cloud", "prod");
+
     /**
-     * Interruptor maestro. En produccion real debe quedar en {@code false}:
-     * con el activo, cualquiera podria confirmar un pago sin pagar.
+     * Interruptor maestro del QR. Con el activo, el boton de la pagina solo
+     * declara el pago (EN_VERIFICACION); quien lo aprueba es recepcion.
      */
     private boolean habilitado = true;
+
+    /**
+     * Solo desarrollo: el boton del QR aprueba el pago al instante, para
+     * demostraciones locales. Se ignora en los perfiles cloud/prod.
+     */
+    private boolean autoAprobar = false;
 
     /** Secreto HMAC para firmar los tokens del QR (nunca en el repositorio). */
     private String secreto = "";
@@ -34,4 +46,16 @@ public class PagoQrProperties {
      * Si esta vacia se deduce de la peticion.
      */
     private String urlBase = "";
+
+    /**
+     * Indica si el QR puede aprobar sin recepcion. Falla cerrado: en un
+     * perfil de despliegue devuelve false aunque {@code autoAprobar} este
+     * activo por error, porque ahi el cliente se estaria aprobando su pago.
+     */
+    public boolean autoAprobacionPermitida(String... perfilesActivos) {
+        if (!autoAprobar) {
+            return false;
+        }
+        return Arrays.stream(perfilesActivos).noneMatch(PERFILES_DESPLIEGUE::contains);
+    }
 }

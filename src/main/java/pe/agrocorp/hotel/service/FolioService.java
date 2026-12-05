@@ -448,6 +448,42 @@ public class FolioService {
         return mapper.toDto(pago);
     }
 
+    /**
+     * El cliente declara que ya pago (boton de la pagina del QR).
+     *
+     * No mueve dinero ni confirma la reserva: deja el pago EN_VERIFICACION
+     * para que recepcion compruebe el abono y lo apruebe o rechace. Es el
+     * mismo criterio de Yape/Plin o de una pasarela real: el pago lo confirma
+     * quien puede ver el dinero, nunca quien paga.
+     *
+     * <p>Orden de bloqueo identico a {@code aprobarPago}: reserva -> folio -> pago.
+     */
+    @Transactional
+    public PagoDto declararPago(Long pagoId, String motivo) {
+        Long reservaId = pagoRepository.findReservaIdPorPagoId(pagoId)
+                .orElseThrow(() -> new BusinessException("Pago no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        bloquearReserva(reservaId);
+        bloquearFolio(reservaId);
+
+        Pago pago = pagoRepository.findByIdForUpdate(pagoId)
+                .orElseThrow(() -> new BusinessException("Pago no encontrado",
+                        HttpStatus.NOT_FOUND));
+
+        // Idempotente: declarar dos veces, o despues de aprobado, no cambia nada.
+        if (!Pago.PENDIENTE.equals(pago.getEstado())) {
+            return mapper.toDto(pago);
+        }
+
+        pago.setEstado(Pago.EN_VERIFICACION);
+        pagoRepository.save(pago);
+
+        registrarEvento(pago, Pago.PENDIENTE, Pago.EN_VERIFICACION, motivo);
+
+        return mapper.toDto(pago);
+    }
+
     @Transactional
     public PagoDto rechazarPago(Long pagoId, RechazarPagoRequest request) {
         Long reservaId = pagoRepository.findReservaIdPorPagoId(pagoId)
@@ -591,9 +627,13 @@ public class FolioService {
                 reservaId, Pago.DEPOSITO, Pago.COMPLETADO);
     }
 
+    /**
+     * Cola de recepcion: pagos que esperan resolucion, incluidos los que el
+     * cliente declaro pagados desde el QR (EN_VERIFICACION).
+     */
     @Transactional(readOnly = true)
     public List<PagoDto> pagosPendientes() {
-        return pagoRepository.findByEstadoOrderByCreadoEnAsc(Pago.PENDIENTE).stream()
+        return pagoRepository.findByEstadoInOrderByCreadoEnAsc(ESTADOS_ABIERTOS).stream()
                 .map(mapper::toDto).toList();
     }
 

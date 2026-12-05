@@ -19,7 +19,7 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
 
     List<Pago> findByFolioIdOrderByCreadoEnDesc(Long folioId);
 
-    List<Pago> findByEstadoOrderByCreadoEnAsc(String estado);
+    List<Pago> findByEstadoInOrderByCreadoEnAsc(Collection<String> estados);
 
     List<Pago> findByFolioReservaIdAndEstado(Long reservaId, String estado);
 
