@@ -362,8 +362,10 @@ el handler lo traduce a **409 `AUDITORIA_INMUTABLE`**.
 
 ### 5.6 Saldo calculado por trigger
 
-`cargos_folio` (no anulados) − `pagos` (COMPLETADO) = `folios.saldo`.
-Se recalcula en cada `INSERT/UPDATE/DELETE`.
+`cargos_folio` (no anulados) − (`pagos` COMPLETADO − reembolsos COMPLETADO) = `folios.saldo`.
+Se recalcula en cada `INSERT/UPDATE/DELETE`. Un reembolso es dinero devuelto al
+huésped: **aumenta** el saldo (V12). La columna es de solo lectura para JPA: solo
+la escribe el trigger.
 
 ---
 

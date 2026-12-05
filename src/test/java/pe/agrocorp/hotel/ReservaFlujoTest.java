@@ -603,6 +603,12 @@ class ReservaFlujoTest extends AbstractIntegrationTest {
         assertThat(folio.pagos().stream()
                 .anyMatch(p -> "REEMBOLSO".equals(p.tipo())))
                 .isTrue();
+
+        // C3: la columna que calcula el trigger coincide con Java: cero.
+        assertThat(folioRepository.findByReservaId(reserva.id()).orElseThrow().getSaldo())
+                .isEqualByComparingTo("0");
+        assertThat(folioService.saldoPendiente(reserva.id())).isEqualByComparingTo("0");
+        assertThat(folioService.totalPagado(reserva.id())).isEqualByComparingTo("0");
     }
 
     @Test
